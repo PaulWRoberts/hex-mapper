@@ -8,11 +8,13 @@ framework, and runs in the browser and in Node 18 or later.
 
 ## Install
 
-It isn't on npm. Install a release straight from GitHub:
+It isn't on npm. Install it from GitHub, which needs no account:
 
 ```sh
-npm install https://github.com/PaulWRoberts/hex-mapper/releases/download/v0.1.0/hex-mapper-0.1.0.tgz
+npm install github:PaulWRoberts/hex-mapper
 ```
+
+Your lock file pins the commit. Add `#` and a commit to choose one yourself.
 
 Without a build step, copy `src/` into your site and import `./src/index.js`
 from a `<script type="module">`.
@@ -155,9 +157,7 @@ three modules.
 
 ## Working on it
 
-`npm test` runs the tests; there is nothing to build or install. For a release,
-raise `version` in `package.json`, tag it, run `npm pack`, and attach the `.tgz`
-to the GitHub release.
+`npm test` runs the tests. There is nothing to build or install.
 
 ## Licence
 
