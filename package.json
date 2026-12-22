@@ -1,0 +1,26 @@
+{
+  "name": "hex-mapper",
+  "version": "0.1.0",
+  "description": "Draws illustrated hex maps as SVG from plain records: terrain, rivers, roads, places and labels, in two hand-inked styles. No dependencies; runs in the browser and in Node.",
+  "keywords": ["hex", "hexmap", "hexcrawl", "hex-grid", "map", "svg", "ttrpg", "worldbuilding"],
+  "license": "MIT",
+  "author": "Paul Roberts",
+  "repository": { "type": "git", "url": "git+https://github.com/PaulWRoberts/hex-mapper.git" },
+  "homepage": "https://github.com/PaulWRoberts/hex-mapper#readme",
+  "bugs": "https://github.com/PaulWRoberts/hex-mapper/issues",
+  "type": "module",
+  "sideEffects": false,
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
+    "./editing": { "types": "./src/editing.d.ts", "default": "./src/editing.js" },
+    "./grid": { "types": "./src/grid.d.ts", "default": "./src/grid.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["src"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "example": "node examples/draw.mjs"
+  }
+}

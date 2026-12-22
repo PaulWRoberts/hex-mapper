@@ -1,0 +1,160 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { drawHexMap, junctions, LOOKS, routeLine, STYLES } from '../src/index.js';
+import { loops } from '../src/outline.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const LIB = path.join(here, '../src');
+const grid = { orientation: 'flat', shifted: 'even', cols: 8, rows: 6, first: 1, scheme: 'ccrr' };
+const map = {
+  grid,
+  hexes: [
+    { hex: '0202', look: 'forest' }, { hex: '0302', look: 'forest' }, { hex: '0303', look: 'grass' },
+    { hex: '0403', look: 'water' }, { hex: '0503', look: 'water' }, { hex: '0204', look: 'hills' },
+    { hex: '0304', look: 'fields' }, { hex: '0605', look: 'mountains' }, { hex: '0101', look: 'no such look' },
+  ],
+  routes: [
+    { id: 'a', kind: 'river', hexes: ['0201', '0302', '0403'] },
+    { id: 'b', kind: 'road', hexes: ['0103', '0203', '0303', '0404'] },
+    { id: 'c', kind: 'road', hexes: ['0302', '0303', '0304'] },
+  ],
+  places: [{ id: 'p', hex: '0303', kind: 'stronghold', name: 'Our <keep>' }],
+  labels: [{ id: 'l', hex: '0605', text: 'The Teeth' }],
+  here: '0303',
+};
+
+function files(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+}
+
+test('the library imports nothing from outside itself', () => {
+  for (const file of files(LIB)) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const [, , spec] of text.matchAll(/(from|import)\s*\(?\s*(['"])([^'"]+)\2/g).map((m) => [m[0], m[2], m[3]])) {
+      assert.ok(spec.startsWith('.'), `${file} imports ${spec}`);
+      assert.ok(path.resolve(path.dirname(file), spec).startsWith(LIB), `${file} reaches outside the library: ${spec}`);
+    }
+  }
+});
+
+test('a map draws the same every time, in every style', () => {
+  for (const style of Object.keys(STYLES)) {
+    const one = drawHexMap(map, { style, size: 30 });
+    const two = drawHexMap(map, { style, size: 30 });
+    assert.equal(one.svg, two.svg);
+    assert.match(one.svg, new RegExp(`data-style="${style}"`));
+    assert.ok(one.width > 0 && one.height > 0);
+    assert.match(one.svg, /Our &lt;keep&gt;/);            // the mapper's words are escaped
+    assert.doesNotMatch(one.svg, /no such look/);
+    assert.match(one.svg, /data-here="0303"/);
+  }
+  assert.ok(LOOKS.includes('dense_forest') && LOOKS.includes('water'));
+});
+
+test("the woods', ice's and volcano's marks are drawn in every style, not only their colour", () => {
+  // an ink only that look's own mark uses
+  const inks = {
+    'classic-atlas': { pine_forest: '#5fc0a0', ice: '#3f7fa8', volcano: '#ff3b1f', jungle: '#8fd873' },
+    'fairytale-forest': { pine_forest: '#2c5c4a', ice: '#3a6a7a', volcano: '#c8402a' },
+  };
+  for (const [style, marks] of Object.entries(inks)) {
+    for (const look of LOOKS) {
+      const { svg } = drawHexMap({ grid: map.grid, hexes: [{ hex: '0303', look }] }, { style, size: 30 });
+      for (const [k, ink] of Object.entries(marks)) assert.equal(svg.includes(ink), k === look, `${style}: ${k} ink on ${look}`);
+    }
+  }
+});
+
+test('a coloured region keeps its edge as the window grows', () => {
+  const edge = (window) => {
+    const drawn = drawHexMap({ grid: map.grid, hexes: [{ hex: '0404', look: 'ice' }] }, { style: 'classic-atlas', size: 30, window });
+    const [x, y] = drawn.centre('0404');
+    const d = drawn.svg.match(/<path[^>]*data-region="ice"[^>]*>/)[0].match(/ d="([^"]*)"/)[1];
+    return [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [m[1] - x, m[2] - y]);
+  };
+  const span = (from) => { const w = []; for (let c = from; c <= 6; c += 1) for (let r = from; r <= 6; r += 1) w.push([c, r]); return w; };
+  const [near, far] = [edge(span(3)), edge(span(1))];
+  assert.equal(near.length, far.length);
+  near.forEach(([x, y], i) => assert.ok(Math.hypot(x - far[i][0], y - far[i][1]) < 0.3, `point ${i} moved`));
+});
+
+test('a route passes through the centre of every hex it crosses, so crossings meet', () => {
+  const centres = [[0, 0], [30, 17], [60, 0], [90, 17]];
+  const line = routeLine(centres, { amp: 12, seed: 'x', steps: 10 });
+  for (const [i, c] of centres.entries()) {
+    const at = line[i * 10];
+    assert.ok(Math.hypot(at[0] - c[0], at[1] - c[1]) < 1e-9, `point ${i} is off its centre: ${at}`);
+  }
+  const straight = routeLine(centres, { amp: 0, seed: 'x', steps: 10 });
+  assert.ok(line.some(([x, y], i) => Math.hypot(x - straight[i][0], y - straight[i][1]) > 1), 'it meanders between');
+  assert.deepEqual(junctions(map.routes.filter((r) => r.kind === 'road')), { '0303': 2 });
+});
+
+test('roads draw every casing before any fill, and rivers go under the water', () => {
+  for (const style of Object.keys(STYLES)) {
+    const { svg } = drawHexMap(map, { style, size: 30 });
+    const roads = [...svg.matchAll(/<g [^>]*data-routes="road"[^>]*>/g)];
+    assert.ok(roads.length >= 2, style);
+    const first = roads[0][0]; const second = roads[1][0];
+    // the casing group holds both roads; so does the fill group above it
+    const groups = svg.split('data-routes="road"').slice(1).map((g) => (g.split('</g>')[0].match(/<path /g) ?? []).length);
+    assert.ok(groups.every((n) => n === 2), `${style}: ${groups}`);
+    assert.notEqual(first, second);
+    const river = svg.indexOf('data-routes="river"');
+    const water = svg.indexOf('data-water');
+    assert.ok(river > 0 && water > river, `${style}: the water is drawn over the river's end`);
+  }
+});
+
+test('the outline of two neighbouring hexes is one loop, a hole is another', () => {
+  const hex = (cx, cy) => Array.from({ length: 6 }, (_, i) => [cx + Math.cos((i * Math.PI) / 3), cy + Math.sin((i * Math.PI) / 3)]);
+  assert.equal(loops([hex(0, 0), hex(1.5, Math.sqrt(3) / 2)]).length, 1);
+  const ring = [[0, -1], [1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0]].map(([q, r]) => hex(1.5 * q, Math.sqrt(3) * (r + q / 2)));
+  assert.equal(loops(ring).length, 2);                    // the ring round an empty middle
+});
+
+test('the hex under a point is found back from its centre, on any grid', () => {
+  for (const orientation of ['flat', 'pointy']) for (const shifted of ['even', 'odd']) for (const [scheme, first] of [['ccrr', 1], ['cc.rr', 3]]) {
+    const g = { orientation, shifted, cols: 6, rows: 5, first, scheme };
+    const name = scheme === 'cc.rr' ? '05.04' : '0403';
+    const drawn = drawHexMap({ grid: g, hexes: [{ hex: name, look: 'water' }] }, { size: 30, style: 'fairytale-forest' });
+    assert.equal(drawn.hexAt(...drawn.centre(name)), name, JSON.stringify(g));
+    assert.equal(drawn.hexAt(-500, -500), null);
+    assert.doesNotMatch(drawn.svg, /NaN|Infinity|undefined/);
+  }
+});
+
+test('a hex given twice is drawn once, and an empty map still draws', () => {
+  const twice = { grid, hexes: [{ hex: '0202', look: 'forest' }, { hex: '0302', look: 'forest' }, { hex: '0202', look: 'water' }] };
+  for (const style of Object.keys(STYLES)) {
+    const { svg } = drawHexMap(twice, { style, size: 30 });
+    assert.ok(svg.length > 0);
+    const empty = drawHexMap({ grid: { ...grid, cols: 0, rows: 0 } }, { style, size: 0 });
+    assert.doesNotMatch(empty.svg, /NaN|Infinity/);
+  }
+});
+
+test("Classic Atlas's deeper bands sit inside their water: an outer edge shrinks, an island grows", async () => {
+  const { inset } = await import('../src/styles/classic-atlas.js');
+  const hex = (cx, cy) => Array.from({ length: 6 }, (_, i) => [cx + Math.cos((i * Math.PI) / 3), cy + Math.sin((i * Math.PI) / 3)]);
+  const ring = [[0, -1], [1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0]].map(([q, r]) => hex(1.5 * q, Math.sqrt(3) * (r + q / 2)));
+  const area = (l) => Math.abs(l.reduce((a, [x1, y1], i) => { const [x2, y2] = l[(i + 1) % l.length]; return a + x1 * y2 - x2 * y1; }, 0)) / 2;
+  const [outer, hole] = loops(ring).sort((a, b) => area(b) - area(a));
+  assert.ok(area(inset(outer, 0.1)) < area(outer), 'the outer edge shrinks');
+  assert.ok(area(inset(hole, 0.1)) > area(hole), 'the island grows');
+});
+
+test('a caller can name its own fonts, one kind of lettering at a time', () => {
+  for (const style of Object.keys(STYLES)) {
+    const plain = drawHexMap(map, { style, size: 30 }).svg;
+    const label = drawHexMap(map, { style, size: 30, fonts: { label: '"My <Font>", serif' } }).svg;
+    const families = (svg) => [...svg.matchAll(/font-family="([^"]*)"/g)].map((m) => m[1]);
+    const changed = families(label).filter((f, i) => f !== families(plain)[i]);
+    assert.deepEqual(changed, ["'My &lt;Font&gt;', serif"], style);      // the one label, and safely quoted
+    const all = drawHexMap(map, { style, size: 30, fonts: { place: 'P', label: 'L', number: 'N' } }).svg;
+    for (const f of ['P', 'L', 'N']) assert.ok(families(all).includes(f), `${style}: ${f}`);
+  }
+});

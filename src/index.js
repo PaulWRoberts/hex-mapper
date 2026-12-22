@@ -1,0 +1,109 @@
+// A hex map drawn from plain records, as SVG. No dependencies, no framework
+// and no game's data: plain records in, an SVG string out:
+//
+//   drawHexMap({
+//     grid:   {orientation: 'flat' | 'pointy', shifted: 'even' | 'odd',
+//              cols, rows, first: 1, scheme: 'ccrr' | 'cc.rr'},
+//     hexes:  [{hex: '0805', look: 'forest'}, …],      // what each hex is
+//     routes: [{id, kind: 'river' | 'road' | 'track', hexes: ['0401', …]}],  // two hexes or more
+//     places: [{id, hex, kind: 'town' | 'village' | 'ruin' | 'lair' |
+//               'stronghold' | 'mark', name}],
+//     labels: [{id, hex, text}],
+//     here:   '0907',                                 // or null
+//   }, {style: 'classic-atlas' | 'fairytale-forest', size: 40, seed, numbers: true, id: 'hm', fonts})
+//   → {svg, width, height, centre(label) → [x, y], hexAt(x, y) → label | null}
+//
+// A look is generic (LOOKS below), never a game's terrain id: the caller
+// maps its own terrains onto them. Every random choice is seeded by the hex
+// and `seed`, so a map draws the same everywhere. The styles name web fonts
+// but load none: the page does, or `fonts` names others (see the README).
+
+import { centre as unitCentre, corners as unitCorners, hexAt as unitHexAt, label, parseLabel, windowOf } from './grid.js';
+import classicAtlas from './styles/classic-atlas.js';
+import fairytaleForest from './styles/fairytale-forest.js';
+
+export { hexLine, label, neighbours, onGrid, parseLabel } from './grid.js';
+export { junctions, routeLine } from './routes.js';
+
+/** The looks a hex can have. */
+export const LOOKS = ['clear', 'grass', 'fields', 'forest', 'dense_forest', 'open_forest', 'pine_forest', 'thorny_forest',
+  'fungal_forest', 'boggy_forest', 'craggy_forest', 'hilly_forest', 'jungle', 'hills', 'broken', 'mountains', 'volcano',
+  'desert', 'ice', 'swamp', 'bog', 'water', 'city'];
+/** The kinds of route and place. */
+export const ROUTES = ['river', 'road', 'track'];
+export const PLACES = ['town', 'village', 'ruin', 'lair', 'stronghold', 'mark'];
+/** The kinds of lettering `fonts` can name a font family for. */
+export const FONTS = ['place', 'label', 'number'];
+/** The styles, by id. */
+export const STYLES = { 'classic-atlas': classicAtlas, 'fairytale-forest': fairytaleForest };
+
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// a caller's CSS font family, safe inside a double-quoted attribute
+const family = (text) => String(text).replace(/"/g, "'").replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Draw the map. See the top of this file for the records and options. */
+export function drawHexMap(map, options = {}) {
+  const grid = map.grid;
+  const scheme = grid.scheme ?? 'ccrr';
+  const style = STYLES[options.style] ?? classicAtlas;
+  const R = Math.max(1, options.size ?? 40);
+  const pad = options.pad ?? Math.round(R * 0.6);
+  // the drawing's ids start with a letter; pass `id` to tell two maps on one page apart
+  const uid = `hm-${String(options.id ?? 'map').replace(/[^A-Za-z0-9_-]/g, '')}`;
+  const seed = options.seed ?? 'hexmap';
+  const parse = (text) => parseLabel(text, scheme);
+
+  // one record a hex, the last for a hex winning
+  const found = new Map();
+  for (const h of map.hexes ?? []) {
+    const at = parse(h.hex);
+    if (at && LOOKS.includes(h.look)) found.set(label(at, scheme), { hex: label(at, scheme), at, look: h.look });
+  }
+  const cells = [...found.values()];
+  let shown = options.window ?? windowOf(grid, parse(map.here ?? '') ?? cells[0]?.at ?? null);
+  if (!shown.length) shown = [[grid.first ?? 1, grid.first ?? 1]];     // nothing to show: one hex of paper
+  // the drawing's frame: every shown hex's corners, scaled by R, plus a margin
+  let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
+  for (const hex of shown) {
+    for (const [x, y] of unitCorners(grid, hex)) {
+      minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+    }
+  }
+  const ox = pad - minX * R; const oy = pad - minY * R;
+  const width = Math.ceil((maxX - minX) * R + 2 * pad); const height = Math.ceil((maxY - minY) * R + 2 * pad);
+  const px = ([x, y]) => [x * R + ox, y * R + oy];
+  const centre = (hex) => px(unitCentre(grid, typeof hex === 'string' ? parse(hex) : hex));
+  const corners = (hex, scale = 1) => {
+    const at = typeof hex === 'string' ? parse(hex) : hex;
+    const [cx, cy] = px(unitCentre(grid, at));
+    return unitCorners(grid, at).map((p) => { const [x, y] = px(p); return [cx + (x - cx) * scale, cy + (y - cy) * scale]; });
+  };
+  const inWindow = new Set(shown.map((h) => label(h, scheme)));
+  const ctx = {
+    grid, scheme, R, width, height, origin: [ox, oy], uid, seed, esc, centre, corners, inWindow,
+    shown: shown.map((h) => ({ hex: label(h, scheme), at: h })),
+    cells: cells.filter((c) => inWindow.has(c.hex)),
+    all: cells,                    // outlines and water depth run past the window's edge
+    look: new Map(cells.map((c) => [c.hex, c.look])),
+    routes: (map.routes ?? []).filter((r) => ROUTES.includes(r.kind))
+      .map((r) => ({ ...r, hexes: (r.hexes ?? []).map((h) => parse(h)).filter(Boolean).map((h) => label(h, scheme)) }))
+      .filter((r) => r.hexes.length > 1),
+    places: (map.places ?? []).filter((p) => PLACES.includes(p.kind) && parse(p.hex)),
+    labels: (map.labels ?? []).filter((l) => parse(l.hex) && String(l.text ?? '').trim()),
+    here: map.here && parse(map.here) ? label(parse(map.here), scheme) : null,
+    numbers: options.numbers !== false,
+    // each kind of lettering's font family in place of the style's own
+    fonts: Object.fromEntries(FONTS.filter((k) => options.fonts?.[k]).map((k) => [k, family(options.fonts[k])])),
+  };
+  const body = style.draw(ctx);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" data-style="${style.id}">${body}</svg>`;
+  return {
+    svg, width, height, style: style.id, centre,
+    hexAt: (x, y) => {
+      const at = unitHexAt(grid, (x - ox) / R, (y - oy) / R);
+      const name = label(at, scheme);
+      return inWindow.has(name) ? name : null;
+    },
+  };
+}

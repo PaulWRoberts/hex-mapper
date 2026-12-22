@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- Paint terrain and trace roads on a map. Serve the package's folder and
+     open /examples/ (modules don't load from file://):
+       npx http-server .   or   python -m http.server -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>hex-mapper example</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya&family=Alegreya+Sans+SC:wght@500&family=Almendra:wght@700&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap">
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 1rem; }
+  #map svg { max-width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+</style>
+</head>
+<body>
+<p>
+  <label>Style <select id="style"></select></label>
+  <label>Tool <select id="tool"></select></label>
+  <output id="said">Pick a tool, then tap a hex. Drag to trace a road.</output>
+</p>
+<div id="map"></div>
+<script type="module">
+  import { drawHexMap, LOOKS, STYLES } from '../src/index.js';
+  import { eraseAt, LOOK_NAMES, records, replaced, traceRoute } from '../src/editing.js';
+  import { island } from './island.mjs';
+
+  const $ = (id) => document.getElementById(id);
+  for (const [id, { name }] of Object.entries(STYLES)) $('style').add(new Option(name, id));
+  $('tool').add(new Option('Road', 'road'));
+  $('tool').add(new Option('Eraser', 'eraser'));
+  for (const look of LOOKS) $('tool').add(new Option(LOOK_NAMES[look], look));
+  $('tool').value = 'forest';
+
+  // the map as editable shapes
+  let next = 0;
+  let shapes = [
+    ...island.hexes.map((h) => ({ id: `s${next++}`, kind: 'hex', ...h })),
+    ...island.routes.map((r) => ({ id: `s${next++}`, kind: 'route', what: r.kind, hexes: r.hexes })),
+    ...island.places.map((p) => ({ id: `s${next++}`, kind: 'place', hex: p.hex, what: p.kind, name: p.name })),
+  ];
+  let laying = null;
+  let drawn;
+
+  function draw() {
+    drawn = drawHexMap(records(island.grid, shapes, laying), { style: $('style').value, seed: 'island' });
+    $('map').innerHTML = drawn.svg;
+  }
+  // the hex under the pointer, whatever size the page shows the map at
+  function hexUnder(event) {
+    const box = $('map').firstElementChild.getBoundingClientRect();
+    return drawn.hexAt((event.clientX - box.left) * (drawn.width / box.width), (event.clientY - box.top) * (drawn.height / box.height));
+  }
+  function mark(hex) {
+    const tool = $('tool').value;
+    if (tool === 'eraser') { const id = eraseAt(shapes, hex); shapes = shapes.filter((s) => s.id !== id); return; }
+    const old = replaced(shapes, 'hex', hex);
+    shapes = [...shapes.filter((s) => s !== old), { id: `s${next++}`, kind: 'hex', hex, look: tool }];
+  }
+
+  $('map').addEventListener('pointerdown', (event) => {
+    const hex = hexUnder(event);
+    if (!hex) return;
+    if ($('tool').value === 'road') laying = { what: 'road', hexes: [hex] };
+    else mark(hex);
+    draw();
+  });
+  window.addEventListener('pointermove', (event) => {
+    const hex = laying && hexUnder(event);
+    if (!hex || hex === laying.hexes.at(-1)) return;
+    const traced = traceRoute(island.grid, laying, hex);
+    laying = traced.laying;
+    if (traced.refused) $('said').textContent = traced.refused;
+    draw();
+  });
+  window.addEventListener('pointerup', () => {
+    if (laying?.hexes.length > 1) shapes = [...shapes, { id: `s${next++}`, kind: 'route', ...laying }];
+    laying = null;
+    draw();
+  });
+  window.addEventListener('pointercancel', () => { laying = null; draw(); });
+  $('style').addEventListener('change', draw);
+  draw();
+</script>
+</body>
+</html>

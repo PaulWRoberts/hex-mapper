@@ -1,0 +1,164 @@
+# hex-mapper
+
+Draws illustrated hex maps as SVG from plain records: terrain, rivers, roads,
+places and labels, in two hand-inked styles. It has no dependencies, needs no
+framework, and runs in the browser and in Node 18 or later.
+
+![An island drawn in Classic Atlas and in Fairytale Forest](examples/island.png)
+
+## Install
+
+It isn't on npm. Install a release straight from GitHub:
+
+```sh
+npm install https://github.com/PaulWRoberts/hex-mapper/releases/download/v0.1.0/hex-mapper-0.1.0.tgz
+```
+
+Without a build step, copy `src/` into your site and import `./src/index.js`
+from a `<script type="module">`.
+
+## Use
+
+```js
+import { drawHexMap } from 'hex-mapper';
+
+const map = drawHexMap({
+  grid: { orientation: 'flat', shifted: 'even', cols: 5, rows: 4 },
+  hexes: [
+    { hex: '0202', look: 'mountains' },
+    { hex: '0302', look: 'forest' },
+    { hex: '0303', look: 'forest' },
+    { hex: '0403', look: 'water' },
+  ],
+  routes: [{ id: 'r1', kind: 'river', hexes: ['0202', '0302', '0402', '0403'] }],
+  places: [{ id: 'p1', hex: '0303', kind: 'village', name: 'Mossford' }],
+  labels: [{ id: 'l1', hex: '0202', text: 'The Teeth' }],
+  here: '0302',
+}, { style: 'fairytale-forest' });
+
+document.querySelector('#map').innerHTML = map.svg;
+```
+
+The names and labels you pass are escaped, so the SVG is safe to put in a page.
+
+`examples/index.html` is a small working editor, and `npm run example` writes
+the picture above as SVG files.
+
+## The map
+
+A hex is named by its printed number: column then row, `'0805'`, or `'08.05'`
+with `scheme: 'cc.rr'`. Records with an unknown look or kind, or a hex number
+that doesn't parse, are left out.
+
+| Field | What it holds |
+|---|---|
+| `grid` | `orientation` (`flat` or `pointy`), `shifted` (`even` or `odd`: the columns, or rows on a pointy grid, that sit half a hex further along), `cols`, `rows`, `first` (the first number, default 1), `scheme` (default `ccrr`) |
+| `hexes` | `{hex, look}`, with a look from the list below |
+| `routes` | `{id, kind, hexes}`: a `river`, `road` or `track` through two hexes or more, each next to the one before |
+| `places` | `{id, hex, kind, name}`: a `town`, `village`, `ruin`, `lair`, `stronghold` or `mark` |
+| `labels` | `{id, hex, text}`: a region's name, set larger |
+| `here` | the hex marked "we are here?", or `null` |
+
+**Looks:** `clear`, `grass`, `fields`, `forest`, `dense_forest`, `open_forest`,
+`pine_forest`, `thorny_forest`, `fungal_forest`, `boggy_forest`,
+`craggy_forest`, `hilly_forest`, `jungle`, `hills`, `broken`, `mountains`,
+`volcano`, `desert`, `ice`, `swamp`, `bog`, `water`, `city`.
+
+They are generic on purpose. Map your own game's terrains onto them.
+
+## Options
+
+| Option | Default | |
+|---|---|---|
+| `style` | `'classic-atlas'` | or `'fairytale-forest'` |
+| `size` | `40` | a hex's centre to corner, in pixels |
+| `pad` | 0.6 of `size` | the margin, in pixels |
+| `seed` | fixed | the same map and seed always draw the same picture |
+| `numbers` | `true` | print the hex numbers |
+| `id` | `'map'` | give each map on one page its own |
+| `window` | see below | the hexes to draw, as `[[col, row], …]` |
+| `fonts` | the style's | `{place, label, number}`: CSS font families |
+
+A grid of up to 400 hexes is drawn whole. On a bigger one you get 17 by 13
+hexes round `here`, or round the first hex given, unless you pass `window`.
+
+## The answer
+
+`drawHexMap` returns `{svg, width, height, style, centre, hexAt}`.
+`centre('0303')` is where that hex sits in the drawing, and `hexAt(x, y)` is
+the number of the hex at a point, or `null`. Both use the drawing's own units,
+so scale a pointer's position first if the page shows the map at another size:
+
+```js
+const box = svgElement.getBoundingClientRect();
+const hex = map.hexAt(
+  (event.clientX - box.left) * (map.width / box.width),
+  (event.clientY - box.top) * (map.height / box.height),
+);
+```
+
+## Fonts
+
+The styles name these fonts but don't load or include them. All are free on
+Google Fonts under the SIL Open Font License. Without them, the lettering falls
+back to Arial or Georgia.
+
+| Style | Places | Labels | Hex numbers |
+|---|---|---|---|
+| Classic Atlas | Arial | Alegreya Sans SC (500) | Arial |
+| Fairytale Forest | IM Fell English SC | Almendra (700) | Alegreya |
+
+To load them all in a page:
+
+```html
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya&family=Alegreya+Sans+SC:wght@500&family=Almendra:wght@700&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap">
+```
+
+Or use your own: `drawHexMap(map, { fonts: { label: "'Cinzel', serif" } })`.
+
+A page's fonts don't reach an SVG shown through `<img>` or opened as a file.
+There, the fonts must be installed, or embedded in the SVG with `@font-face`.
+
+## Editing helpers
+
+`hex-mapper/editing` holds the logic of an editor as pure functions. You keep
+the pointer events, undo and saving. The map is a list of shapes, each with an
+`id`, that `records` turns into what `drawHexMap` takes:
+
+```js
+import { drawHexMap } from 'hex-mapper';
+import { eraseAt, records, replaced, traceRoute } from 'hex-mapper/editing';
+
+let shapes = [
+  { id: 'a', kind: 'hex', hex: '0302', look: 'forest' },
+  { id: 'b', kind: 'route', what: 'road', hexes: ['0302', '0303'] },
+  { id: 'c', kind: 'place', hex: '0303', what: 'town', name: 'Mill' },
+  { id: 'd', kind: 'hex_label', hex: '0304', text: 'The Wood' },
+  { id: 'e', kind: 'here', hex: '0302' },
+];
+const { svg } = drawHexMap(records(grid, shapes));
+```
+
+| Function | What it does |
+|---|---|
+| `layRoute(grid, laying, hex)` | lays a route a tap at a time |
+| `traceRoute(grid, laying, hex)` | lays one by dragging, filling in the hexes a quick hand skips |
+| `eraseAt(shapes, hex)` | the id of the topmost shape on a hex |
+| `replaced(shapes, kind, hex)` | the shape a new one takes the place of |
+| `sameMark(old, shape)` | whether a mark would change nothing |
+| `sightOf(grid, shapes, focus, {kept})` | a window for a big grid that holds still while the marks stay inside it |
+| `LOOK_NAMES`, `ROUTE_NAMES`, `PLACE_NAMES` | English words for a toolbar |
+
+`hex-mapper/grid` has the hex geometry on its own: neighbours, lines, axial
+coordinates and the hex under a point. Type definitions are included for all
+three modules.
+
+## Working on it
+
+`npm test` runs the tests; there is nothing to build or install. For a release,
+raise `version` in `package.json`, tag it, run `npm pack`, and attach the `.tgz`
+to the GitHub release.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
