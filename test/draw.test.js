@@ -33,7 +33,7 @@ function files(dir) {
 test('the library imports nothing from outside itself', () => {
   for (const file of files(LIB)) {
     const text = fs.readFileSync(file, 'utf8');
-    for (const [, , spec] of text.matchAll(/(from|import)\s*\(?\s*(['"])([^'"]+)\2/g).map((m) => [m[0], m[2], m[3]])) {
+    for (const [, , , spec] of text.matchAll(/(from|import)\s*\(?\s*(['"])([^'"]+)\2/g)) {
       assert.ok(spec.startsWith('.'), `${file} imports ${spec}`);
       assert.ok(path.resolve(path.dirname(file), spec).startsWith(LIB), `${file} reaches outside the library: ${spec}`);
     }
