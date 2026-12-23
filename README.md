@@ -1,10 +1,10 @@
 # hex-mapper
 
 Draws illustrated hex maps as SVG from plain records: terrain, rivers, roads,
-places and labels, in two hand-inked styles. It has no dependencies, needs no
+places and labels, in three hand-inked styles. It has no dependencies, needs no
 framework, and runs in the browser and in Node 18 or later.
 
-![An island drawn in Classic Atlas and in Fairytale Forest](examples/island.png)
+![An island drawn in Classic Atlas, Fairytale Forest and Pen and Ink](examples/island.png)
 
 ## Install
 
@@ -72,7 +72,7 @@ They are generic on purpose. Map your own game's terrains onto them.
 
 | Option | Default | |
 |---|---|---|
-| `style` | `'classic-atlas'` | or `'fairytale-forest'` |
+| `style` | `'classic-atlas'` | or `'fairytale-forest'` or `'pen-and-ink'` |
 | `size` | `40` | a hex's centre to corner, in pixels |
 | `pad` | 0.6 of `size` | the margin, in pixels |
 | `seed` | fixed | the same map and seed always draw the same picture |
@@ -109,11 +109,12 @@ back to Arial or Georgia.
 |---|---|---|---|
 | Classic Atlas | Arial | Alegreya Sans SC (500) | Arial |
 | Fairytale Forest | IM Fell English SC | Almendra (700) | Alegreya |
+| Pen and Ink | Alegreya Sans SC (700) | Alegreya Sans SC (800) | Alegreya Sans SC |
 
 To load them all in a page:
 
 ```html
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya&family=Alegreya+Sans+SC:wght@500&family=Almendra:wght@700&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya&family=Alegreya+Sans+SC:wght@500;700;800&family=Almendra:wght@700&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap">
 ```
 
 Or use your own: `drawHexMap(map, { fonts: { label: "'Cinzel', serif" } })`.

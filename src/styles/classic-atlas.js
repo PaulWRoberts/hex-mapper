@@ -8,9 +8,9 @@
 // run into the water they reach; roads are red-brown.
 
 import { label as labelOf, neighbours as around } from '../grid.js';
-import { closed, loops, resample, smooth, wobble } from '../outline.js';
-import { noise, rng } from '../random.js';
-import { gridAndNumbers, marks, network, spots } from './common.js';
+import { closed, inset, loops, resample, smooth, wobble } from '../outline.js';
+import { field, noise, rng } from '../random.js';
+import { cull, gridAndNumbers, marks, network, spots } from './common.js';
 
 const LAND = '#8be05e';
 // each region's printed colour, over the land's
@@ -163,22 +163,6 @@ function town(x, y, s) {
 
 // the wandering edge round a set of hexes (all of them, past the window, so
 // an edge keeps still as the window moves)
-// a smooth push at every point of the map, the same for every region: two
-// regions that share an edge push it the same way, so no gap opens between
-// them (the map's own colour never shows between hills and mountains)
-function field(seed) {
-  const r = rng(`${seed}:field`);
-  const table = Array.from({ length: 1024 }, () => r() * 2 - 1);
-  const at = (i, j) => table[(((i * 73856093) ^ (j * 19349663)) >>> 0) % 1024];
-  const one = (x, y) => {
-    const i = Math.floor(x); const j = Math.floor(y); const u = x - i; const v = y - j;
-    const su = u * u * (3 - 2 * u); const sv = v * v * (3 - 2 * v);
-    const top = at(i, j) * (1 - su) + at(i + 1, j) * su; const bottom = at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su;
-    return top * (1 - sv) + bottom * sv;
-  };
-  return (x, y) => one(x, y) * 0.7 + one(x * 2.3 + 11, y * 2.3 + 5) * 0.3;
-}
-
 function shared(ctx, hexes, wander, scale = 0.9) {
   const R = ctx.R;
   // read on the map, not the drawing, so an edge keeps still as the window moves
@@ -186,17 +170,6 @@ function shared(ctx, hexes, wander, scale = 0.9) {
   const fx = field(`${ctx.seed}:x`); const fy = field(`${ctx.seed}:y`);
   return cull(ctx, hexes).map(({ loop }) => smooth(resample(loop, R * 0.2), 4).map(([x, y]) =>
     [x + fx((x - ox) / k, (y - oy) / k) * R * wander, y + fy((x - ox) / k, (y - oy) / k) * R * wander]));
-}
-
-// the hexes' outline loops that reach the drawing, each with its index in
-// the whole map's (so a seed keeps still as the window moves)
-function cull(ctx, hexes) {
-  const R = ctx.R;
-  return loops(hexes.map((c) => ctx.corners(c.at))).map((loop, i) => {
-    let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
-    for (const [x, y] of loop) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    return x1 < -R || y1 < -R || x0 > ctx.width + R || y0 > ctx.height + R ? null : { loop, i };
-  }).filter(Boolean);
 }
 
 // an edge keeps still as the window moves; only loops that reach the
@@ -331,19 +304,6 @@ function draw(ctx) {
   // the plates stay within the mapped hexes
   add(`<defs><clipPath id="${uid}-mapped"><path d="${ctx.cells.map((c) => hexPath(c.at, 1.03)).join('')}"/></clipPath></defs>`);
   return out.join('');
-}
-
-// a loop pulled in by `d` towards the water it bounds: an outer edge
-// shrinks and an island's grows (loops wind the two ways round)
-export function inset(loop, d) {
-  const n = loop.length;
-  return loop.map(([x, y], i) => {
-    const a = loop[(i - 1 + n) % n]; const b = loop[(i + 1) % n];
-    let nx = -(b[1] - a[1]); let ny = b[0] - a[0];
-    const len = Math.hypot(nx, ny) || 1;
-    nx /= len; ny /= len;
-    return [x + nx * d, y + ny * d];
-  });
 }
 
 // the labels of the six hexes round one, on the grid or not

@@ -92,3 +92,16 @@ export function closed(loopsList) {
 export function open(points) {
   return `M${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}`;
 }
+
+/** A loop pulled in by `d` towards the middle of what it bounds: an outer
+ *  edge shrinks and a hole's grows (loops wind the two ways round). */
+export function inset(loop, d) {
+  const n = loop.length;
+  return loop.map(([x, y], i) => {
+    const a = loop[(i - 1 + n) % n]; const b = loop[(i + 1) % n];
+    let nx = -(b[1] - a[1]); let ny = b[0] - a[0];
+    const len = Math.hypot(nx, ny) || 1;
+    nx /= len; ny /= len;
+    return [x + nx * d, y + ny * d];
+  });
+}

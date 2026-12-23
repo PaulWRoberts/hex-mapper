@@ -35,3 +35,19 @@ export function noise(seed) {
   };
   return (t) => one(t) * 0.65 + one(t * 2.3 + 17) * 0.25 + one(t * 5.1 + 3) * 0.1;
 }
+
+/** Smooth two-dimensional noise in [-1, 1], seeded: (x, y) => value. Pushing
+ *  every outline by one field moves an edge two regions share the same way for
+ *  both, so no gap opens between them. */
+export function field(seed) {
+  const r = rng(`${seed}:field`);
+  const table = Array.from({ length: 1024 }, () => r() * 2 - 1);
+  const at = (i, j) => table[(((i * 73856093) ^ (j * 19349663)) >>> 0) % 1024];
+  const one = (x, y) => {
+    const i = Math.floor(x); const j = Math.floor(y); const u = x - i; const v = y - j;
+    const su = u * u * (3 - 2 * u); const sv = v * v * (3 - 2 * v);
+    const top = at(i, j) * (1 - su) + at(i + 1, j) * su; const bottom = at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su;
+    return top * (1 - sv) + bottom * sv;
+  };
+  return (x, y) => one(x, y) * 0.7 + one(x * 2.3 + 11, y * 2.3 + 5) * 0.3;
+}
