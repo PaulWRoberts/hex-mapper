@@ -1,4 +1,4 @@
-// Pen and Ink: a hex map drawn by hand with a black brush pen on stained
+// Ink and Parchment: a hex map drawn by hand with a black brush pen on stained
 // paper, in our own game-neutral style. No ground has a colour: woods are
 // packed crowns, hills long humps hatched on their left, mountains tall
 // stones in heavy shadow. A shore is one thick line with thin ones trailing
@@ -588,4 +588,4 @@ function grid(ctx) {
   return `<g fill="none" stroke="${RED}" stroke-linecap="round" style="mix-blend-mode:multiply" data-grid=""><path d="${thick}" stroke-width="${f(R * 0.036)}"/><path d="${fine}" stroke-width="${f(R * 0.03)}"/></g>`;
 }
 
-export default { id: 'pen-and-ink', name: 'Pen and Ink', draw };
+export default { id: 'pen-and-ink', name: 'Ink and Parchment', draw };

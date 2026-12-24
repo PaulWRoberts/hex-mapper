@@ -68,7 +68,7 @@ test("the woods', ice's and volcano's marks are drawn in every style, not only t
   }
 });
 
-test('Pen and Ink has no colours, so every look but the plainest stands on stamps of its own', () => {
+test('Ink and Parchment has no colours, so every look but the plainest stands on stamps of its own', () => {
   const stamps = (look) => {
     const { svg } = drawHexMap({ grid: map.grid, hexes: [{ hex: '0303', look }] }, { style: 'pen-and-ink', size: 30 });
     for (const [, name] of svg.matchAll(/<use href="#([^"]+)"/g)) assert.ok(svg.includes(`<g id="${name}">`), `${look}: ${name} is not drawn`);
@@ -80,7 +80,7 @@ test('Pen and Ink has no colours, so every look but the plainest stands on stamp
   for (const [look, expected] of Object.entries(own)) assert.equal(stamps(look), expected, look);
 });
 
-test("Pen and Ink's stamps and shore keep still as the window grows", () => {
+test("Ink and Parchment's stamps and shore keep still as the window grows", () => {
   const hexes = [['0404', 'forest'], ['0505', 'water'], ['0405', 'hills']].map(([hex, look]) => ({ hex, look }));
   const span = (from) => { const w = []; for (let c = from; c <= 6; c += 1) for (let r = from; r <= 6; r += 1) w.push([c, r]); return w; };
   const drawn = (from) => {
@@ -94,7 +94,7 @@ test("Pen and Ink's stamps and shore keep still as the window grows", () => {
   near.forEach(([x, y], i) => assert.ok(Math.hypot(x - far[i][0], y - far[i][1]) < 0.3, `point ${i} moved`));
 });
 
-test('Pen and Ink inks a shore only where water meets ground: the sea runs on past the grid', () => {
+test('Ink and Parchment inks a shore only where water meets ground: the sea runs on past the grid', () => {
   const sea = Array.from({ length: 8 }, (_, c) => Array.from({ length: 6 }, (__, r) => `0${c + 1}0${r + 1}`)).flat();
   const inked = (ground) => drawHexMap({ grid, hexes: sea.map((hex) => ({ hex, look: hex === ground ? 'grass' : 'water' })) }, { style: 'pen-and-ink', size: 30 }).svg.includes('data-shore');
   assert.equal(inked(null), false);
@@ -170,7 +170,7 @@ test('a hex given twice is drawn once, and an empty map still draws', () => {
   }
 });
 
-test("Classic Atlas's deeper bands sit inside their water: an outer edge shrinks, an island grows", () => {
+test("Classic Setting's deeper bands sit inside their water: an outer edge shrinks, an island grows", () => {
   const hex = (cx, cy) => Array.from({ length: 6 }, (_, i) => [cx + Math.cos((i * Math.PI) / 3), cy + Math.sin((i * Math.PI) / 3)]);
   const ring = [[0, -1], [1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0]].map(([q, r]) => hex(1.5 * q, Math.sqrt(3) * (r + q / 2)));
   const area = (l) => Math.abs(l.reduce((a, [x1, y1], i) => { const [x2, y2] = l[(i + 1) % l.length]; return a + x1 * y2 - x2 * y1; }, 0)) / 2;

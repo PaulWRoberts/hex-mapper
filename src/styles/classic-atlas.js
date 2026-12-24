@@ -1,4 +1,4 @@
-// Classic Atlas: a hex map in the manner of the old printed hexed atlases,
+// Classic Setting: a hex map in the manner of the old printed hexed atlases,
 // in our own game-neutral style. Bright flat country, with each run of
 // hexes of one kind a region whose edge wanders past the hex lines as a
 // printer's colour plate does: woods a mass of small hand-inked trees,
@@ -311,4 +311,4 @@ function neighbourLabels(ctx, at) {
   return around({ ...ctx.grid, cols: 9999, rows: 9999, first: -999 }, at).map(([, h]) => labelOf(h, ctx.scheme));
 }
 
-export default { id: 'classic-atlas', name: 'Classic Atlas', draw };
+export default { id: 'classic-atlas', name: 'Classic Setting', draw };
