@@ -10,7 +10,7 @@ export type Look =
   | 'mountains' | 'volcano' | 'desert' | 'ice' | 'swamp' | 'bog' | 'water' | 'city';
 export type RouteKind = 'river' | 'road' | 'track';
 export type PlaceKind = 'town' | 'village' | 'ruin' | 'lair' | 'stronghold' | 'mark';
-export type StyleId = 'classic-atlas' | 'fairytale-forest';
+export type StyleId = 'classic-atlas' | 'fairytale-forest' | 'pen-and-ink';
 export type FontKind = 'place' | 'label' | 'number';
 
 /** Hexes are named by their printed number throughout, such as '0805'. */

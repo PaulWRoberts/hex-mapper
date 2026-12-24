@@ -10,7 +10,8 @@
 //               'stronghold' | 'mark', name}],
 //     labels: [{id, hex, text}],
 //     here:   '0907',                                 // or null
-//   }, {style: 'classic-atlas' | 'fairytale-forest', size: 40, seed, numbers: true, id: 'hm', fonts})
+//   }, {style: 'classic-atlas' | 'fairytale-forest' | 'pen-and-ink', size: 40, seed,
+//      numbers: true, id: 'hm', fonts})
 //   → {svg, width, height, centre(label) → [x, y], hexAt(x, y) → label | null}
 //
 // A look is generic (LOOKS below), never a game's terrain id: the caller
@@ -21,6 +22,7 @@
 import { centre as unitCentre, corners as unitCorners, hexAt as unitHexAt, label, parseLabel, windowOf } from './grid.js';
 import classicAtlas from './styles/classic-atlas.js';
 import fairytaleForest from './styles/fairytale-forest.js';
+import penAndInk from './styles/pen-and-ink.js';
 
 export { hexLine, label, neighbours, onGrid, parseLabel } from './grid.js';
 export { junctions, routeLine } from './routes.js';
@@ -35,7 +37,7 @@ export const PLACES = ['town', 'village', 'ruin', 'lair', 'stronghold', 'mark'];
 /** The kinds of lettering `fonts` can name a font family for. */
 export const FONTS = ['place', 'label', 'number'];
 /** The styles, by id. */
-export const STYLES = { 'classic-atlas': classicAtlas, 'fairytale-forest': fairytaleForest };
+export const STYLES = { 'classic-atlas': classicAtlas, 'fairytale-forest': fairytaleForest, 'pen-and-ink': penAndInk };
 
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

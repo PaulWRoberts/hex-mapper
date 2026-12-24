@@ -1,7 +1,7 @@
 // What every style draws the same way, in its own colours: the
 // mapper's routes, places, We are here?, labels, the grid and its numbers.
 
-import { open } from '../outline.js';
+import { loops, open } from '../outline.js';
 import { rng } from '../random.js';
 import { routeLine } from '../routes.js';
 
@@ -16,6 +16,17 @@ export function spots(rnd, cx, cy, n, R, spread = 0.62, gap = 0.27) {
     pts.push([dx, dy]);
   }
   return pts.map(([a, b]) => [cx + a, cy + b]).sort((p, q) => p[1] - q[1]);
+}
+
+/** The hexes' outline loops that reach the drawing, each with its index in
+ *  the whole map's (so a seed keeps still as the window moves). */
+export function cull(ctx, hexes) {
+  const R = ctx.R;
+  return loops(hexes.map((c) => ctx.corners(c.at))).map((loop, i) => {
+    let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+    for (const [x, y] of loop) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    return x1 < -R || y1 < -R || x0 > ctx.width + R || y0 > ctx.height + R ? null : { loop, i };
+  }).filter(Boolean);
 }
 
 /** The lines of every route of `kind`, as [{route, points}]. */
