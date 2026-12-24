@@ -149,7 +149,7 @@ const { svg } = drawHexMap(records(grid, shapes));
 | `eraseAt(shapes, hex)` | the id of the topmost shape on a hex |
 | `replaced(shapes, kind, hex)` | the shape a new one takes the place of |
 | `sameMark(old, shape)` | whether a mark would change nothing |
-| `sightOf(grid, shapes, focus, {kept})` | a window for a big grid that holds still while the marks stay inside it |
+| `sightOf(grid, shapes, focus, {kept, was})` | a window for a big grid that holds still while the marks stay inside it, grows past them, and comes back in once they are erased |
 | `LOOK_NAMES`, `ROUTE_NAMES`, `PLACE_NAMES` | English words for a toolbar |
 
 `hex-mapper/grid` has the hex geometry on its own: neighbours, lines, axial

@@ -38,13 +38,24 @@ export function hexesOf(shape) {
  * paper doesn't jump under the mapper's pen; it grows `grow` hexes further
  * when it must. It is at least `cols` × `rows`, and at most `most` each way,
  * centred on `focus` when what is drawn spans more, always inside the grid.
- * Answers {bounds: [c0, c1, r0, r1], hexes: [[col, row], …]}.
+ *
+ * It comes back in only when asked: given `was` (an earlier answer's `need`,
+ * from before something was erased), each side what is drawn has drawn in
+ * from comes in after it, to as much room as growing leaves, never smaller
+ * than `cols` × `rows` nor past the kept window. The caller picks the moment,
+ * so the hexes don't move between two rubs of the eraser.
+ *
+ * Answers {bounds: [c0, c1, r0, r1], hexes: [[col, row], …], need}: `need`
+ * is the box of what is drawn (and `focus`), in the same order as `bounds`,
+ * or null when nothing is.
  */
-export function sightOf(grid, shapes, focus = null, { kept = null, cols = 11, rows = 9, margin = 1, grow = 2, whole = 400, most = 41 } = {}) {
+export function sightOf(grid, shapes, focus = null, { kept: given = null, was = null, cols = 11, rows = 9, margin = 1, grow = 2, whole = 400, most = 41 } = {}) {
   const f = grid.first ?? 1;
   const scheme = grid.scheme ?? 'ccrr';
   const lastCol = f + grid.cols - 1; const lastRow = f + grid.rows - 1;
+  let kept = given;
   let bounds = [f, lastCol, f, lastRow];
+  let drawn = null;
   if (grid.cols * grid.rows > whole) {
     const seen = [...shapes.flatMap(hexesOf), ...(focus ? [focus] : [])].map((h) => parseLabel(h, scheme)).filter(Boolean);
     const middle = [f + Math.floor(grid.cols / 2), f + Math.floor(grid.rows / 2)];
@@ -52,6 +63,8 @@ export function sightOf(grid, shapes, focus = null, { kept = null, cols = 11, ro
     const cs = seen.length ? seen.map((h) => h[0]) : [middle[0]];
     const rs = seen.length ? seen.map((h) => h[1]) : [middle[1]];
     const need = [Math.min(...cs), Math.max(...cs), Math.min(...rs), Math.max(...rs)];
+    drawn = seen.length ? need : null;
+    if (kept && was) kept = drawnIn(kept, was, drawn, middle, { cols, rows, room: margin + grow });
     const inside = kept && need[0] - margin >= kept[0] && need[1] + margin <= kept[1]
       && need[2] - margin >= kept[2] && need[3] + margin <= kept[3];
     if (inside) bounds = kept;
@@ -72,7 +85,27 @@ export function sightOf(grid, shapes, focus = null, { kept = null, cols = 11, ro
   }
   const hexes = [];
   for (let c = bounds[0]; c <= bounds[1]; c += 1) for (let r = bounds[2]; r <= bounds[3]; r += 1) hexes.push([c, r]);
-  return { bounds, hexes };
+  return { bounds, hexes, need: drawn };
+}
+
+/** The kept window with each side brought in that what is drawn (`need`) has
+ *  drawn in from since `was`; `middle` stands for a sheet with nothing on it. */
+function drawnIn(kept, was, need, middle, { cols, rows, room }) {
+  const along = (i, want, home) => {
+    const [low, high] = [kept[i], kept[i + 1]];
+    if (high - low + 1 <= want) return [low, high];
+    const at = Math.min(high, Math.max(low, home));
+    let a = !need || need[i] > was[i] ? Math.max(low, (need ? need[i] : at) - room) : low;
+    let b = !need || need[i + 1] < was[i + 1] ? Math.min(high, (need ? need[i + 1] : at) + room) : high;
+    const short = want - (b - a + 1);
+    if (short > 0) {
+      a = Math.max(low, a - Math.floor(short / 2));
+      b = Math.min(high, a + want - 1);
+      a = Math.max(low, b - want + 1);
+    }
+    return [a, b];
+  };
+  return [...along(0, cols, middle[0]), ...along(2, rows, middle[1])];
 }
 
 /** Whether two printed hexes are next to each other on the grid. */
