@@ -13,9 +13,14 @@ import { closed, inset, resample, smooth } from '../outline.js';
 import { field, hash, rng } from '../random.js';
 import { cull, gridAndNumbers, lines, marks, network } from './common.js';
 
-const PAPER = '#e9e1d2';
-const INK = '#0f0d0b';
-const RED = '#a01a14';
+// the same parchment as the dungeon-mapper's style of this name: a tan sheet,
+// what is mapped pale on it, and water between the two
+const SHEET = '#d4b688';
+const PAPER = '#f3e6cb';
+const WATER = '#e2cca4';
+const INK = '#120e0a';
+const RED = '#9c1812';
+const NUMBER = '#7d0f0b';
 const f = (n) => n.toFixed(1);
 
 /* ---- the pen -------------------------------------------------------- */
@@ -435,7 +440,7 @@ function draw(ctx) {
       for (const [x, y] of scatter(n, gap, reach)) {
         // its foot is set down so its body, not its foot, sits on the spot
         const foot = y + R * tall * 0.5;
-        if (free([x, y], room) && (!coast || !inWater([x, foot]))) (tall ? standing : ground).push([foot, stamp(kind, r, x, foot)]);
+        if (free([x, y], room) && (!coast || ![-1.6, 0, 1.6].some((k) => inWater([x + k * room * R, foot])))) (tall ? standing : ground).push([foot, stamp(kind, r, x, foot)]);
       }
     }
     for (let i = 0; i < (GRIT[c.look] ?? 0); i += 1) {
@@ -465,13 +470,16 @@ function draw(ctx) {
   }
   standing.sort((a, b) => a[0] - b[0]);
 
-  add(`<rect width="${W}" height="${H}" fill="${PAPER}"/>`);
+  add(`<rect width="${W}" height="${H}" fill="${SHEET}"/>`);
+  // the land lies pale on the sheet, its edge as unsteady as the shore's; the water goes over it
+  const land = cull(ctx, ctx.all.filter((c) => isLand(c.hex))).map(({ loop: l }) => smooth(resample(l, R * 0.5), 3).map((q) => push(q, 0.75, 0.2)));
+  if (land.length) add(`<path d="${closed(land)}" fill="${PAPER}" stroke="${PAPER}" stroke-width="${f(R * 0.12)}" stroke-linejoin="round" data-land=""/>`);
   if (grit) add(`<path d="${grit}" stroke="${INK}" stroke-width="${f(R * 0.035)}" stroke-linecap="round" fill="none"/>`);
   if (furrows) add(`<path d="${furrows}" stroke="${INK}" stroke-width="${f(R * 0.02)}" stroke-linecap="round" fill="none"/>`);
 
   // the shore's thick line where there is land to meet; off the map's edge
   // the sea runs on, and beside a hex not yet mapped it is a thin guess
-  const heavy = []; const thin = [];
+  const heavy = []; const thin = []; const banks = [];
   const swell = field(`${ctx.seed}:swell`);
   const runs = (l, keep) => {
     const found = []; let run = [];
@@ -491,9 +499,12 @@ function draw(ctx) {
     const known = straight[n].map((q) => byLand(q, R * 0.3));
     kept.set(l, known);
     for (const run of runs(l, (_, i) => known[i])) heavy.push(ribbon(run, 0.15));
+    banks.push(...runs(l, (_, i) => known[i] && !byBlank(straight[n][i], R * 0.3)));
     for (const run of runs(l, (_, i) => !known[i] && byBlank(straight[n][i], R * 0.3))) thin.push(run);
   });
   const hand = (list, w, dash) => (list.length ? `<path d="${list.map((l) => `M${l.map(([x, y]) => `${f(x)},${f(y)}`).join('L')}`).join('')}" fill="none" stroke="${INK}" stroke-width="${f(R * w)}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash.map((d) => f(R * d)).join(' ')}"` : ''}/>` : '');
+  // the shore bends away from the land's own edge: pale ground right up to it
+  if (banks.length) add(`<path d="${banks.map((l) => `M${l.map(([x, y]) => `${f(x)},${f(y)}`).join('L')}`).join('')}" fill="none" stroke="${PAPER}" stroke-width="${f(R * 0.7)}" stroke-linejoin="round"/>`);
   if (heavy.length) add(`<path d="${closed(heavy)}" fill="${INK}" data-shore=""/>`);
 
   // rivers: both banks in ink, then paper between them, and the water's paper
@@ -501,7 +512,7 @@ function draw(ctx) {
   if (rivers.length) {
     const ends = new Map();
     for (const { route } of rivers) for (const h of new Set(route.hexes)) ends.set(h, (ends.get(h) ?? 0) + 1);
-    const banks = rivers.map(({ route, points }) => {
+    const sides = rivers.map(({ route, points }) => {
       const n = points.length;
       // it springs from nothing, unless it meets another there or lies in water
       const source = (h) => ends.get(h) < 2 && !isWater(h);
@@ -510,12 +521,12 @@ function draw(ctx) {
       const cut = (w, bank) => { let i = 0; return brush(points, () => { const k = i++; return Math.max(R * 0.02, R * w * from(k) + (bank ? width(points[k], bank) * from(k) : 0)); }); };
       return { ink: cut(0.17, 0.11), gap: cut(0.17, 0), points, wide: points.filter((_, i) => from(i) === 1) };
     });
-    add(`<g fill="${INK}" stroke="${INK}" stroke-width="${f(R * 0.01)}" stroke-linejoin="round" data-routes="river">${banks.map(({ ink }) => `<path d="${closed([ink])}"/>`).join('')}</g>`);
-    add(`<g fill="${PAPER}">${banks.map(({ gap }) => `<path d="${closed([gap])}"/>`).join('')}</g>`);
-    add(hand(banks.map(({ wide }) => wide).filter((l) => l.length > 2), 0.018, [0.5, 0.12, 0.3, 0.2]));
+    add(`<g fill="${INK}" stroke="${INK}" stroke-width="${f(R * 0.01)}" stroke-linejoin="round" data-routes="river">${sides.map(({ ink }) => `<path d="${closed([ink])}"/>`).join('')}</g>`);
+    add(`<g fill="${WATER}">${sides.map(({ gap }) => `<path d="${closed([gap])}"/>`).join('')}</g>`);
+    add(hand(sides.map(({ wide }) => wide).filter((l) => l.length > 2), 0.018, [0.5, 0.12, 0.3, 0.2]));
   }
   if (shore.length) {
-    add(`<path d="${closed(shore)}" fill="${PAPER}" fill-rule="evenodd" data-water=""/>`);
+    add(`<path d="${closed(shore)}" fill="${WATER}" fill-rule="nonzero" data-water=""/>`);
     add(hand(thin, 0.022, [0.1, 0.09]));
     // the thin lines that trail the shore, broken now and then, clear of river mouths
     const trail = [];
@@ -542,12 +553,12 @@ function draw(ctx) {
     name: { weight: '700', size: 0.26, spacing: 0.015, haloWidth: 0.08 },
     label: { weight: '800', size: 0.4, spacing: 0.08, caps: true, haloWidth: 0.13 } }));
   // the grid is its own drawing here, so only the numbers come from the shared one
-  add(gridAndNumbers(ctx, { opacity: 0, fill: RED, halo: PAPER, font: CAPS, size: 0.19 }));
+  add(gridAndNumbers(ctx, { opacity: 0, fill: NUMBER, halo: PAPER, font: CAPS, size: 0.22 }));
 
   // the paper's stains lie over the ink, darkening the paper and never the black
-  defs.push(`<filter id="${id('stain')}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(0.32 / R).toFixed(4)} ${(0.45 / R).toFixed(4)}" numOctaves="5" seed="8"/><feColorMatrix values="0 0 0 0 0.62  0 0 0 0 0.52  0 0 0 0 0.42  1.5 0 0 0 -0.66"/></filter>`
-    + `<filter id="${id('grain')}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0.45  0 0 0 0 0.4  0 0 0 0 0.35  0 0.7 0 0 -0.24"/></filter>`
-    + `<radialGradient id="${id('rim')}" cx="50%" cy="50%" r="75%"><stop offset="0.62" stop-color="#8a705c" stop-opacity="0"/><stop offset="1" stop-color="#8a705c" stop-opacity=".42"/></radialGradient>`);
+  defs.push(`<filter id="${id('stain')}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(0.32 / R).toFixed(4)} ${(0.45 / R).toFixed(4)}" numOctaves="5" seed="8"/><feColorMatrix values="0 0 0 0 0.8  0 0 0 0 0.64  0 0 0 0 0.42  1.1 0 0 0 -0.5"/></filter>`
+    + `<filter id="${id('grain')}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0.55  0 0 0 0 0.42  0 0 0 0 0.26  0 0.5 0 0 -0.19"/></filter>`
+    + `<radialGradient id="${id('rim')}" cx="50%" cy="50%" r="75%"><stop offset="0.62" stop-color="#8a5c30" stop-opacity="0"/><stop offset="1" stop-color="#8a5c30" stop-opacity=".2"/></radialGradient>`);
   add(`<g style="mix-blend-mode:multiply" pointer-events="none"><rect width="${W}" height="${H}" filter="url(#${id('stain')})"/><rect width="${W}" height="${H}" filter="url(#${id('grain')})"/><rect width="${W}" height="${H}" fill="url(#${id('rim')})"/></g>`);
   return `<defs>${defs.join('')}</defs>${out.join('')}`;
 }
