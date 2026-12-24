@@ -4,7 +4,7 @@ Draws illustrated hex maps as SVG from plain records: terrain, rivers, roads,
 places and labels, in three hand-inked styles. It has no dependencies, needs no
 framework, and runs in the browser and in Node 18 or later.
 
-![An island drawn in Classic Atlas, Fairytale Forest and Pen and Ink](examples/island.png)
+![An island drawn in Classic Setting, Fairytale Forest and Ink and Parchment](examples/island.png)
 
 ## Install
 
@@ -72,7 +72,7 @@ They are generic on purpose. Map your own game's terrains onto them.
 
 | Option | Default | |
 |---|---|---|
-| `style` | `'classic-atlas'` | or `'fairytale-forest'` or `'pen-and-ink'` |
+| `style` | `'classic-atlas'` (Classic Setting) | or `'fairytale-forest'` or `'pen-and-ink'` (Ink and Parchment) |
 | `size` | `40` | a hex's centre to corner, in pixels |
 | `pad` | 0.6 of `size` | the margin, in pixels |
 | `seed` | fixed | the same map and seed always draw the same picture |
@@ -107,9 +107,9 @@ back to Arial or Georgia.
 
 | Style | Places | Labels | Hex numbers |
 |---|---|---|---|
-| Classic Atlas | Arial | Alegreya Sans SC (500) | Arial |
+| Classic Setting | Arial | Alegreya Sans SC (500) | Arial |
 | Fairytale Forest | IM Fell English SC | Almendra (700) | Alegreya |
-| Pen and Ink | Alegreya Sans SC (700) | Alegreya Sans SC (800) | Alegreya Sans SC |
+| Ink and Parchment | Alegreya Sans SC (700) | Alegreya Sans SC (800) | Alegreya Sans SC |
 
 To load them all in a page:
 
