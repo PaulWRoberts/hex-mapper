@@ -20,13 +20,14 @@ export function records(grid: Grid, shapes: Shape[], laying?: Laying | null): Re
 export function hexesOf(shape: { kind: string; hex?: string; hexes?: string[] }): string[];
 /** The hexes in sight: the whole of a small grid, else a window round what is
  *  drawn. Pass the last answer's `bounds` as `kept` and it holds still while
- *  the marks stay inside it. */
+ *  the marks stay inside it. Pass an earlier answer's `need` as `was`, once
+ *  something is erased, and the sides it held out come back in. */
 export function sightOf(
   grid: Grid,
   shapes: { kind: string; hex?: string; hexes?: string[] }[],
   focus?: string | null,
-  options?: { kept?: Bounds | null; cols?: number; rows?: number; margin?: number; grow?: number; whole?: number; most?: number },
-): { bounds: Bounds; hexes: Hex[] };
+  options?: { kept?: Bounds | null; was?: Bounds | null; cols?: number; rows?: number; margin?: number; grow?: number; whole?: number; most?: number },
+): { bounds: Bounds; hexes: Hex[]; need: Bounds | null };
 /** Whether two hexes are next to each other on the grid. */
 export function adjacent(grid: Grid, a: string, b: string): boolean;
 /** A tap on `hex` while laying a route. `done` is the finished route, and

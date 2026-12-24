@@ -45,6 +45,47 @@ test('the window holds still while marks stay inside it, and grows past them', (
   assert.ok(grown[0] < 43 - 1 && grown[1] >= first.bounds[1] && grown[2] <= first.bounds[2]);
 });
 
+test('once what made it grow is erased, the window comes back in when asked', () => {
+  const at = (...hexes) => hexes.map((hex) => ({ kind: 'hex', hex }));
+  const first = sightOf(big, []);
+  assert.equal(first.need, null);
+  const grown = sightOf(big, at('4350'), null, { kept: first.bounds });
+  assert.deepEqual(grown.need, [43, 43, 50, 50]);
+  // erased, it holds still until `was` says it may come in: then it is as it began
+  assert.deepEqual(sightOf(big, [], null, { kept: grown.bounds }).bounds, grown.bounds);
+  assert.deepEqual(sightOf(big, [], null, { kept: grown.bounds, was: grown.need }).bounds, first.bounds);
+
+  // grown both ways, only the side erased comes in, as far as growing leaves
+  const both = sightOf(big, at('4050', '6050'));
+  const wide = sightOf(big, at('3050', '4050', '6050'), null, { kept: both.bounds });
+  const back = sightOf(big, at('4050', '6050'), null, { kept: wide.bounds, was: wide.need });
+  assert.deepEqual(back.bounds, [37, wide.bounds[1], wide.bounds[2], wide.bounds[3]]);
+  // and nothing erased, nothing moves
+  assert.deepEqual(sightOf(big, at('3050', '4050', '6050'), null, { kept: wide.bounds, was: wide.need }).bounds, wide.bounds);
+});
+
+test('a window that comes back in never cuts off a mark, nor goes under its least size', () => {
+  let seed = 7;
+  const roll = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  const two = (n) => String(n).padStart(2, '0');
+  for (let run = 0; run < 200; run += 1) {
+    let marks = [];
+    let sight = sightOf(big, marks);
+    for (let step = 0; step < 12; step += 1) {
+      const before = sight.need;
+      if (marks.length && roll(2)) marks = marks.filter((_, i) => i !== roll(marks.length));
+      else marks = [...marks, { kind: 'hex', hex: two(35 + roll(30)) + two(35 + roll(30)) }];
+      sight = sightOf(big, marks, null, { kept: sight.bounds, was: before });
+      const [c0, c1, r0, r1] = sight.bounds;
+      assert.ok(c1 - c0 + 1 >= 11 && r1 - r0 + 1 >= 9);
+      for (const { hex } of marks) {
+        const [c, r] = [Number(hex.slice(0, 2)), Number(hex.slice(2))];
+        assert.ok(c >= c0 && c <= c1 && r >= r0 && r <= r1, `${hex} is outside ${sight.bounds}`);
+      }
+    }
+  }
+});
+
 test('marks spread past the most in sight keep We are here? in view', () => {
   const shapes = [{ kind: 'hex', hex: '1050' }, { kind: 'hex', hex: '6050' }, { kind: 'here', hex: '6050' }];
   const { bounds } = sightOf(big, shapes, '6050');
