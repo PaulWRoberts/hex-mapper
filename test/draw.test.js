@@ -190,3 +190,10 @@ test('a caller can name its own fonts, one kind of lettering at a time', () => {
     for (const f of ['P', 'L', 'N']) assert.ok(families(all).includes(f), `${style}: ${f}`);
   }
 });
+
+test('Ink and Parchment lays land pale on the sheet, and water apart from both', () => {
+  const { svg } = drawHexMap({ grid: { orientation: 'flat', shifted: 'even', cols: 6, rows: 6 }, hexes: [{ hex: '0303', look: 'grass' }, { hex: '0304', look: 'water' }] }, { style: 'pen-and-ink', size: 30 });
+  const fill = (part) => svg.match(new RegExp(`<path [^>]*fill="(#\\w+)"[^>]*${part}=""`))[1];
+  const sheet = svg.match(/<rect [^>]*fill="(#\w+)"/)[1];
+  assert.equal(new Set([sheet, fill('data-land'), fill('data-water')]).size, 3);
+});
