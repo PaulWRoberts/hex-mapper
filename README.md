@@ -1,10 +1,10 @@
 # hex-mapper
 
 Draws illustrated hex maps as SVG from plain records: terrain, rivers, roads,
-places and labels, in three styles. It has no dependencies, needs no
+places and labels, in four styles. It has no dependencies, needs no
 framework, and runs in the browser and in Node 18 or later.
 
-![An island drawn in Classic Setting, Fairytale Forest and Ink and Parchment](examples/island.png)
+![An island drawn in Classic Setting, Fairytale Forest, Ink and Parchment and Modern Setting](examples/island.png)
 
 ## Install
 
@@ -72,7 +72,7 @@ They are generic on purpose. Map your own game's terrains onto them.
 
 | Option | Default | |
 |---|---|---|
-| `style` | `'classic-atlas'` (Classic Setting) | or `'fairytale-forest'` or `'pen-and-ink'` (Ink and Parchment) |
+| `style` | `'classic-atlas'` (Classic Setting) | or `'fairytale-forest'`, `'pen-and-ink'` (Ink and Parchment) or `'modern-setting'` |
 | `size` | `40` | a hex's centre to corner, in pixels |
 | `pad` | 0.6 of `size` | the margin, in pixels |
 | `seed` | fixed | the same map and seed always draw the same picture |
@@ -108,6 +108,10 @@ drawHexMap(map, {
 `size` is how many times a hex's size one tile spans, and `opacity` how strongly
 it shows over the flat colour. The other styles ignore them.
 
+Modern Setting models the land rather than stamping it, so it takes four or five
+times as long to draw as the others: about half a second for a map of 250 hexes.
+On a map being painted, draw it when a stroke ends rather than as the pointer moves.
+
 ## The answer
 
 `drawHexMap` returns `{svg, width, height, style, centre, hexAt}`.
@@ -134,11 +138,12 @@ back to Georgia.
 | Classic Setting | Alegreya (800) | Alegreya (800) | Alegreya |
 | Fairytale Forest | IM Fell English SC | Almendra (700) | Alegreya |
 | Ink and Parchment | Alegreya Sans SC (700) | Alegreya Sans SC (800) | Alegreya Sans SC |
+| Modern Setting | Alegreya (500) | Alegreya (700 italic) | Alegreya (500) |
 
 To load them all in a page:
 
 ```html
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;800&family=Alegreya+Sans+SC:wght@700;800&family=Almendra:wght@700&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,800;1,700&family=Alegreya+Sans+SC:wght@700;800&family=Almendra:wght@700&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap">
 ```
 
 Or use your own: `drawHexMap(map, { fonts: { label: "'Cinzel', serif" } })`.

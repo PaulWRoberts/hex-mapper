@@ -1,7 +1,7 @@
 {
   "name": "hex-mapper",
   "version": "0.1.0",
-  "description": "Draws illustrated hex maps as SVG from plain records: terrain, rivers, roads, places and labels, in three hand-inked styles. No dependencies; runs in the browser and in Node.",
+  "description": "Draws illustrated hex maps as SVG from plain records: terrain, rivers, roads, places and labels, in four hand-inked styles. No dependencies; runs in the browser and in Node.",
   "keywords": ["hex", "hexmap", "hexcrawl", "hex-grid", "map", "svg", "ttrpg", "worldbuilding"],
   "license": "MIT",
   "author": "Paul Roberts",
