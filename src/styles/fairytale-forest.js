@@ -300,11 +300,14 @@ function draw(ctx) {
   const out = [];
   const add = (s) => out.push(s);
   const noiseFill = (name, freq, octaves, n, matrix) => `<filter id="${id(name)}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="${octaves}" seed="${n}"/><feColorMatrix values="${matrix}"/></filter>`;
-  const blur = (name, by) => `<filter id="${id(name)}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${f(R * by)}"/></filter>`;
+  // over the whole drawing: a filter's own box leaves out a line's width and
+  // how far a smudge is pushed, and would cut either off square
+  const whole = `filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"`;
+  const blur = (name, by) => `<filter id="${id(name)}" ${whole}><feGaussianBlur stdDeviation="${f(R * by)}"/></filter>`;
   add(`<defs>${noiseFill('paper', (0.42 / R).toFixed(4), 4, 3, '0 0 0 0 .62  0 0 0 0 .48  0 0 0 0 .22  0 0 0 1.7 -.72')}${
     noiseFill('wash', (0.8 / R).toFixed(4), 3, 21, '0 0 0 0 .2  0 0 0 0 .27  0 0 0 0 .02  0 0 0 1.3 -.5')}${
     noiseFill('grain', '0.32 0.4', 4, 5, '0 0 0 0 .22  0 0 0 0 .15  0 0 0 0 .04  0 0 0 1.1 -.42')}
-<filter id="${id('smudge')}" x="-15%" y="-15%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency="${(1.3 / R).toFixed(4)}" numOctaves="3" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${f(R * 1.9)}" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="${f(R * 0.14)}"/></filter>
+<filter id="${id('smudge')}" ${whole}><feTurbulence type="fractalNoise" baseFrequency="${(1.3 / R).toFixed(4)}" numOctaves="3" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${f(R * 1.4)}" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="${f(R * 0.14)}"/></filter>
 ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
 <radialGradient id="${id('rim')}" cx="50%" cy="50%" r="75%"><stop offset="0.6" stop-color="#6a4a1a" stop-opacity="0"/><stop offset="1" stop-color="#6a4a1a" stop-opacity=".28"/></radialGradient>
 </defs>`);
