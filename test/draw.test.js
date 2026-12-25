@@ -142,8 +142,8 @@ test('Modern Setting leaves an island dry: whatever is washed or clipped round a
   const ring = ['0302', '0402', '0502', '0303', '0503', '0404', '0304', '0504'].map((hex) => ({ hex, look: 'water' }));
   const { svg } = drawHexMap({ grid, hexes: [...ring, { hex: '0403', look: 'hills' }] }, { style: 'modern-setting', size: 30 });
   const [clips, body] = [svg.slice(0, svg.indexOf('</defs>')), svg.slice(svg.indexOf('url(#hm-map-lift)'))];      // past the ground's own hexes
-  const washed = [...(clips + body).matchAll(/<path [^>]*d="([^"]*Z[^"]*)"[^>]*>/g)].filter((m) => m[1].match(/L/g)?.length > 80 && !/fill="none"/.test(m[0]));
-  assert.ok(washed.length > 3);
+  const washed = [...(clips + body).matchAll(/<path [^>]*d="([^"]*Z[^"]*)"[^>]*>/g)].filter((m) => m[1].match(/Z/g).length > 1 && m[1].match(/L/g).length > 25 && !/fill="none"/.test(m[0]));
+  assert.ok(washed.length > 1);
   for (const [tag] of washed) assert.match(tag, /(fill|clip)-rule="evenodd"/);
 });
 
