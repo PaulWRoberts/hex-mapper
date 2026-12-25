@@ -1,7 +1,7 @@
 # hex-mapper
 
 Draws illustrated hex maps as SVG from plain records: terrain, rivers, roads,
-places and labels, in three hand-inked styles. It has no dependencies, needs no
+places and labels, in three styles. It has no dependencies, needs no
 framework, and runs in the browser and in Node 18 or later.
 
 ![An island drawn in Classic Setting, Fairytale Forest and Ink and Parchment](examples/island.png)
@@ -103,18 +103,18 @@ const hex = map.hexAt(
 
 The styles name these fonts but don't load or include them. All are free on
 Google Fonts under the SIL Open Font License. Without them, the lettering falls
-back to Arial or Georgia.
+back to Georgia.
 
 | Style | Places | Labels | Hex numbers |
 |---|---|---|---|
-| Classic Setting | Arial | Alegreya Sans SC (500) | Arial |
+| Classic Setting | Alegreya (800) | Alegreya (800) | Alegreya |
 | Fairytale Forest | IM Fell English SC | Almendra (700) | Alegreya |
 | Ink and Parchment | Alegreya Sans SC (700) | Alegreya Sans SC (800) | Alegreya Sans SC |
 
 To load them all in a page:
 
 ```html
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya&family=Alegreya+Sans+SC:wght@500;700;800&family=Almendra:wght@700&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;800&family=Alegreya+Sans+SC:wght@700;800&family=Almendra:wght@700&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap">
 ```
 
 Or use your own: `drawHexMap(map, { fonts: { label: "'Cinzel', serif" } })`.
