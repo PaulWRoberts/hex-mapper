@@ -75,18 +75,20 @@ export function placeMark(kind, x, y, s, { ink = INK, paper = '#fbf6e8', flag = 
  * Places, We are here? and labels, over everything but the grid. A place's
  * name and a label each have their own face: `name` and `label` are
  * {font, size (× R), weight, fill, halo, haloWidth (× R), spacing (× R),
- * caps}, any left out from `font`, `ink` and `halo`.
+ * caps}, any left out from `font`, `ink` and `halo`. `mark(kind, x, y, hex)`
+ * draws a place in the style's own way, dead centre on its hex, and
+ * `nameAt(x, y)` says where its name then goes.
  */
-export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', font = 'Georgia, serif', halo = '#fbf6e8', dot, name = {}, label = {} } = {}) {
+export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', hereHalo = '', font = 'Georgia, serif', halo = '#fbf6e8', dot, name = {}, label = {}, mark = null, nameAt = (x, y) => [x, y + ctx.R * 0.42] } = {}) {
   const R = ctx.R;
   const out = [];
   for (const p of ctx.places) {
     if (!ctx.inWindow.has(p.hex)) continue;
     const [x, y] = ctx.centre(p.hex);
     const r = rng(`${ctx.seed}:${p.id ?? p.hex}`);
-    const mx = x + (r() - 0.5) * R * 0.3; const my = y + (r() - 0.5) * R * 0.2;
-    out.push(placeMark(p.kind, mx, my, R * 0.62, { ink, paper, dot }));
-    if (p.name) out.push(text(ctx, mx, my + R * 0.42, p.name, { font, size: 0.24, fill: ink, halo, haloWidth: 0.07, ...name, ...own(ctx, 'place') }, 'data-place-name=""'));
+    const mx = mark ? x : x + (r() - 0.5) * R * 0.3; const my = mark ? y : y + (r() - 0.5) * R * 0.2;
+    out.push(mark ? mark(p.kind, mx, my, p.hex) : placeMark(p.kind, mx, my, R * 0.62, { ink, paper, dot }));
+    if (p.name) out.push(text(ctx, ...nameAt(mx, my), p.name, { font, size: 0.24, fill: ink, halo, haloWidth: 0.07, ...name, ...own(ctx, 'place') }, 'data-place-name=""'));
   }
   for (const l of ctx.labels) {
     if (!ctx.inWindow.has(l.hex)) continue;
@@ -95,7 +97,7 @@ export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', fon
   }
   if (ctx.here && ctx.inWindow.has(ctx.here)) {
     const [x, y] = ctx.centre(ctx.here);
-    out.push(`<g transform="translate(${f(x)},${f(y + R * 0.15)})" data-here="${ctx.here}"><circle r="${f(R * 0.24)}" fill="none" stroke="${here}" stroke-width="${f(R * 0.07)}"/><circle r="${f(R * 0.06)}" fill="${here}"/><text x="${f(R * 0.3)}" y="${f(-R * 0.16)}" font-family="${font}" font-size="${f(R * 0.3)}" font-weight="bold" fill="${here}">?</text></g>`);
+    out.push(`<g transform="translate(${f(x)},${f(y + R * 0.15)})" data-here="${ctx.here}">${hereHalo && `<circle r="${f(R * 0.24)}" fill="none" stroke="${hereHalo}" stroke-width="${f(R * 0.14)}"/><circle r="${f(R * 0.1)}" fill="${hereHalo}"/>`}<circle r="${f(R * 0.24)}" fill="none" stroke="${here}" stroke-width="${f(R * 0.07)}"/><circle r="${f(R * 0.06)}" fill="${here}"/><text x="${f(R * 0.3)}" y="${f(-R * 0.16)}" font-family="${font}" font-size="${f(R * 0.3)}" font-weight="bold" fill="${here}"${hereHalo && ` stroke="${hereHalo}" stroke-width="${f(R * 0.07)}" paint-order="stroke"`}>?</text></g>`);
   }
   return out.join('');
 }

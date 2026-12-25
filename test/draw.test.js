@@ -57,7 +57,7 @@ test('a map draws the same every time, in every style', () => {
 test("the woods', ice's and volcano's marks are drawn in every style, not only their colour", () => {
   // an ink only that look's own mark uses
   const inks = {
-    'classic-atlas': { pine_forest: '#5fc0a0', ice: '#3f7fa8', volcano: '#ff3b1f', jungle: '#8fd873' },
+    'classic-atlas': { pine_forest: '#0f5c4c', ice: '#4b5358', volcano: '#e63a26', thorny_forest: '#3f5a12' },
     'fairytale-forest': { pine_forest: '#2c5c4a', ice: '#3a6a7a', volcano: '#c8402a' },
   };
   for (const [style, marks] of Object.entries(inks)) {
@@ -101,17 +101,32 @@ test('Ink and Parchment inks a shore only where water meets ground: the sea runs
   assert.equal(inked('0403'), true);
 });
 
-test('a coloured region keeps its edge as the window grows', () => {
-  const edge = (window) => {
-    const drawn = drawHexMap({ grid: map.grid, hexes: [{ hex: '0404', look: 'ice' }] }, { style: 'classic-atlas', size: 30, window });
-    const [x, y] = drawn.centre('0404');
-    const d = drawn.svg.match(/<path[^>]*data-region="ice"[^>]*>/)[0].match(/ d="([^"]*)"/)[1];
-    return [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [m[1] - x, m[2] - y]);
+const span = (from) => { const w = []; for (let c = from; c <= 6; c += 1) for (let r = from; r <= 6; r += 1) w.push([c, r]); return w; };
+
+test("Classic Setting's shore and symbols keep still as the window grows", () => {
+  const drawn = (from) => {
+    const d = drawHexMap({ grid, hexes: [{ hex: '0404', look: 'water' }, { hex: '0505', look: 'hills' }] }, { style: 'classic-atlas', size: 30, window: span(from) });
+    const [x, y] = d.centre('0404');
+    const shore = d.svg.match(/<path d="([^"]*)"[^>]*data-water/)[1];
+    return [...shore.matchAll(/(-?[\d.]+),(-?[\d.]+)/g), ...d.svg.matchAll(/<use [^>]*translate\(([-\d.]+) ([-\d.]+)\)/g)].map((m) => [m[1] - x, m[2] - y]);
   };
-  const span = (from) => { const w = []; for (let c = from; c <= 6; c += 1) for (let r = from; r <= 6; r += 1) w.push([c, r]); return w; };
-  const [near, far] = [edge(span(3)), edge(span(1))];
+  const [near, far] = [drawn(3), drawn(1)];
   assert.equal(near.length, far.length);
   near.forEach(([x, y], i) => assert.ok(Math.hypot(x - far[i][0], y - far[i][1]) < 0.3, `point ${i} moved`));
+});
+
+test('Classic Setting prints one symbol a hex, none under a place, and only the plainest ground has none', () => {
+  const uses = (look, places = []) => [...drawHexMap({ grid, hexes: [{ hex: '0303', look }], places }, { style: 'classic-atlas', size: 30 }).svg.matchAll(/<use href="#hm-map-([\w-]+)"/g)].map((m) => m[1]);
+  for (const look of LOOKS) {
+    assert.deepEqual(uses(look), ['clear', 'water'].includes(look) ? [] : [look]);
+    assert.deepEqual(uses(look, [{ id: 'p', hex: '0303', kind: 'town', name: '' }]), ['place-town']);
+  }
+});
+
+test("Classic Setting's country runs out to the frame, but never past ground on the map that isn't drawn", () => {
+  const plates = (hexes, window) => [...drawHexMap({ grid, hexes }, { style: 'classic-atlas', size: 30, window }).svg.matchAll(/<path d="([^"]*)"[^>]*data-region/g)].map((m) => m[1].split('M').length - 1);
+  assert.ok(plates([{ hex: '0101', look: 'hills' }])[0] > 1, 'the corner hex carries on past the grid');
+  assert.deepEqual(plates([{ hex: '0303', look: 'hills' }]), [1]);     // blank paper round a hex inside it stays blank
 });
 
 test('a route passes through the centre of every hex it crosses, so crossings meet', () => {
@@ -130,12 +145,12 @@ test('roads draw every casing before any fill, and rivers go under the water', (
   for (const style of Object.keys(STYLES)) {
     const { svg } = drawHexMap(map, { style, size: 30 });
     const roads = [...svg.matchAll(/<g [^>]*data-routes="road"[^>]*>/g)];
-    assert.ok(roads.length >= 2, style);
-    const first = roads[0][0]; const second = roads[1][0];
+    // Classic Setting's roads are one plain black line, with no casing
+    if (style !== 'classic-atlas') assert.ok(roads.length >= 2 && roads[0][0] !== roads[1][0], style);
+    assert.ok(roads.length, style);
     // the casing group holds both roads; so does the fill group above it
     const groups = svg.split('data-routes="road"').slice(1).map((g) => (g.split('</g>')[0].match(/<path /g) ?? []).length);
     assert.ok(groups.every((n) => n === 2), `${style}: ${groups}`);
-    assert.notEqual(first, second);
     const river = svg.indexOf('data-routes="river"');
     const water = svg.indexOf('data-water');
     assert.ok(river > 0 && water > river, `${style}: the water is drawn over the river's end`);
@@ -170,13 +185,13 @@ test('a hex given twice is drawn once, and an empty map still draws', () => {
   }
 });
 
-test("Classic Setting's deeper bands sit inside their water: an outer edge shrinks, an island grows", () => {
+test('an inset pulls an edge into what it bounds: an outer edge shrinks, a hole grows', () => {
   const hex = (cx, cy) => Array.from({ length: 6 }, (_, i) => [cx + Math.cos((i * Math.PI) / 3), cy + Math.sin((i * Math.PI) / 3)]);
   const ring = [[0, -1], [1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0]].map(([q, r]) => hex(1.5 * q, Math.sqrt(3) * (r + q / 2)));
   const area = (l) => Math.abs(l.reduce((a, [x1, y1], i) => { const [x2, y2] = l[(i + 1) % l.length]; return a + x1 * y2 - x2 * y1; }, 0)) / 2;
   const [outer, hole] = loops(ring).sort((a, b) => area(b) - area(a));
   assert.ok(area(inset(outer, 0.1)) < area(outer), 'the outer edge shrinks');
-  assert.ok(area(inset(hole, 0.1)) > area(hole), 'the island grows');
+  assert.ok(area(inset(hole, 0.1)) > area(hole), 'the hole grows');
 });
 
 test('a caller can name its own fonts, one kind of lettering at a time', () => {
