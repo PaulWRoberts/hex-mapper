@@ -238,6 +238,32 @@ test('Ink and Parchment lays land pale on the sheet, and water apart from both',
   assert.equal(new Set([sheet, fill('data-land'), fill('data-water')]).size, 3);
 });
 
+test('water painted to the map\'s edge runs on to the border, on every side and in every style', () => {
+  for (const orientation of ['flat', 'pointy']) {
+    for (const style of Object.keys(STYLES)) {
+      for (const frame of [[4, 12, 5, 11], null]) {          // a size on a larger grid, and a whole small one
+        const grid = { orientation, shifted: 'even', cols: frame ? 30 : 9, rows: frame ? 30 : 7, first: 1, scheme: 'ccrr', frame };
+        const [c0, c1, r0, r1] = frame ?? [1, 9, 1, 7];
+        const hexes = [];
+        for (let c = c0; c <= c1; c += 1) for (let r = r0; r <= r1; r += 1) hexes.push({ hex: `${String(c).padStart(2, '0')}${String(r).padStart(2, '0')}`, look: 'water' });
+        const { svg, width, height } = drawHexMap({ grid, hexes }, { style, size: 30 });
+        const tag = svg.match(/<path[^>]*data-water=""[^>]*>/)[0];
+        const points = [...tag.match(/ d="([^"]+)"/)[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+        const inside = points.filter(([x, y]) => x > 0 && x < width && y > 0 && y < height);
+        assert.equal(inside.length, 0, `${style} ${orientation}: the shore shows inside the border`);
+      }
+    }
+  }
+});
+
+test('a hex short of the edge does not run on, nor does one left past the map\'s size', () => {
+  const grid = { orientation: 'flat', shifted: 'even', cols: 30, rows: 30, first: 1, scheme: 'ccrr', frame: [4, 12, 5, 11] };
+  const regions = (hex) => drawHexMap({ grid, hexes: [{ hex, look: 'hills' }] }, { size: 30 }).svg.match(/<path d="([^"]*)"[^>]*data-region="hills"/)?.[1].split('M').length - 1;
+  assert.equal(regions('0808'), 1);
+  assert.ok(regions('0805') > 1);
+  assert.ok(!regions('0804'));
+});
+
 test("Fairytale Forest lays a caller's paper and leaves in place of its own, and no other style does", () => {
   const wooded = { grid, hexes: [{ hex: '0202', look: 'forest' }, { hex: '0302', look: 'dense_forest' }] };
   const textures = { paper: { href: '/p.webp?a=1&b="2"', size: 10, opacity: 0.5 }, wood: { href: '/leaves.webp' } };

@@ -19,7 +19,7 @@
 // and `seed`, so a map draws the same everywhere. The styles name web fonts
 // but load none: the page does, or `fonts` names others (see the README).
 
-import { centre as unitCentre, corners as unitCorners, hexAt as unitHexAt, label, parseLabel, windowOf } from './grid.js';
+import { centre as unitCentre, corners as unitCorners, hexAt as unitHexAt, label, neighbours, onGrid, parseLabel, windowOf } from './grid.js';
 import classicAtlas from './styles/classic-atlas.js';
 import fairytaleForest from './styles/fairytale-forest.js';
 import penAndInk from './styles/pen-and-ink.js';
@@ -46,6 +46,31 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // a caller's CSS font family, safe inside a double-quoted attribute
 const family = (text) => String(text).replace(/"/g, "'").replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+// the map's edge hexes run on past it: each hex up to two past the edge of
+// the shown ones takes the look of the map's own hex nearest it, so ground
+// painted to the edge reaches the border. [{hex, at, look, ring: 1 | 2}]
+function runOn(grid, scheme, shown, look) {
+  const boundless = { ...grid, frame: null, cols: 1e6, rows: 1e6, first: -5e5 };
+  const f = grid.first ?? 1;
+  const [c0, c1, r0, r1] = grid.frame ?? [f, f + grid.cols - 1, f, f + grid.rows - 1];
+  const into = (n, low, high) => Math.min(high, Math.max(low, n));
+  const seen = new Set(shown.map((h) => label(h, scheme)));
+  const found = [];
+  let edge = shown;
+  for (let ring = 1; ring <= 2; ring += 1) {
+    const next = [];
+    for (const from of edge) for (const [, at] of neighbours(boundless, from)) {
+      const hex = label(at, scheme);
+      if (seen.has(hex) || onGrid(grid, at)) continue;
+      seen.add(hex); next.push(at);
+      const same = look.get(label([into(at[0], c0, c1), into(at[1], r0, r1)], scheme));
+      if (same) found.push({ hex, at, look: same, ring });
+    }
+    edge = next;
+  }
+  return found;
+}
+
 // a caller's tiling pictures: {href (escaped), size (× a hex's size), opacity}
 const pictures = (given) => Object.fromEntries(TEXTURES.filter((k) => given?.[k]?.href).map((k) => {
   const { href, size, opacity } = given[k];
@@ -70,7 +95,7 @@ export function drawHexMap(map, options = {}) {
     const at = parse(h.hex);
     if (at && LOOKS.includes(h.look)) found.set(label(at, scheme), { hex: label(at, scheme), at, look: h.look });
   }
-  const cells = [...found.values()];
+  let cells = [...found.values()];
   let shown = options.window ?? windowOf(map.grid, parse(map.here ?? '') ?? cells[0]?.at ?? null);
   if (!shown.length) shown = [[grid.first ?? 1, grid.first ?? 1]];     // nothing to show: one hex of paper
   // the drawing's frame: every shown hex's corners, scaled by R, plus a margin
@@ -90,12 +115,17 @@ export function drawHexMap(map, options = {}) {
     return unitCorners(grid, at).map((p) => { const [x, y] = px(p); return [cx + (x - cx) * scale, cy + (y - cy) * scale]; });
   };
   const inWindow = new Set(shown.map((h) => label(h, scheme)));
+  // a mark left past the frame doesn't show, nor hold the edge back
+  if (map.grid.frame) cells = cells.filter((c) => onGrid(map.grid, c.at));
+  const past = runOn(map.grid, scheme, shown, new Map(cells.map((c) => [c.hex, c.look])));
   const ctx = {
     grid, scheme, R, width, height, origin: [ox, oy], uid, seed, esc, centre, corners, inWindow,
     shown: shown.map((h) => ({ hex: label(h, scheme), at: h })),
-    cells: cells.filter((c) => inWindow.has(c.hex)),
-    all: cells,                    // outlines and water depth run past the window's edge
-    look: new Map(cells.map((c) => [c.hex, c.look])),
+    // the hexes to fill: the window's, and those of `ring` 1 just past the map's edge
+    // (a city or a volcano is one thing in one hex, so it isn't drawn again there)
+    cells: [...cells.filter((c) => inWindow.has(c.hex)), ...past.filter((c) => c.ring === 1 && c.look !== 'city' && c.look !== 'volcano')],
+    all: [...cells, ...past],      // outlines and water depth run past the window's edge
+    look: new Map([...cells, ...past].map((c) => [c.hex, c.look])),
     routes: (map.routes ?? []).filter((r) => ROUTES.includes(r.kind))
       .map((r) => ({ ...r, hexes: (r.hexes ?? []).map((h) => parse(h)).filter(Boolean).map((h) => label(h, scheme)) }))
       .filter((r) => r.hexes.length > 1),
