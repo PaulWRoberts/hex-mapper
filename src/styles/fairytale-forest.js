@@ -34,6 +34,7 @@ const TINT = { forest: ['#a6bc42', 0.6], dense_forest: ['#86a024', 0.6], thorny_
 // the smudges on open ground
 const SMUDGE = { bog: [MIRE, 0.95], swamp: [MIRE, 1], grass: ['#c3cc62', 0.55], desert: ['#e2b866', 0.5], broken: ['#c9ae7c', 0.45], volcano: ['#a8937a', 0.6] };
 const f = (n) => n.toFixed(1);
+const n2 = (n) => Math.round(n * 100) / 100;
 
 /* ---- ink: many marks of one colour, gathered into one path -------------- */
 
@@ -304,14 +305,19 @@ function draw(ctx) {
   // how far a smudge is pushed, and would cut either off square
   const whole = `filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"`;
   const blur = (name, by) => `<filter id="${id(name)}" ${whole}><feGaussianBlur stdDeviation="${f(R * by)}"/></filter>`;
-  add(`<defs>${noiseFill('paper', (0.42 / R).toFixed(4), 4, 3, '0 0 0 0 .62  0 0 0 0 .48  0 0 0 0 .22  0 0 0 1.7 -.72')}${
-    noiseFill('wash', (0.8 / R).toFixed(4), 3, 21, '0 0 0 0 .2  0 0 0 0 .27  0 0 0 0 .02  0 0 0 1.3 -.5')}${
+  // the caller's own painted paper and leaves, in place of the noise; tiled
+  // from the map's own corner, so they hold still as the window moves
+  const { paper, wood: leafWash } = ctx.textures;
+  const tile = (name, t) => { const w = f(t.size * R); return `<pattern id="${id(name)}" patternUnits="userSpaceOnUse" x="${f(ox)}" y="${f(oy)}" width="${w}" height="${w}"><image href="${t.href}" width="${w}" height="${w}" preserveAspectRatio="none"/></pattern>`; };
+  const sheet = (name, t) => `<rect width="${W}" height="${H}" ${t ? `fill="${use(name)}" opacity="${t.opacity}"` : `filter="${use(name)}"`}/>`;
+  add(`<defs>${paper ? tile('paper', paper) : noiseFill('paper', (0.42 / R).toFixed(4), 4, 3, '0 0 0 0 .62  0 0 0 0 .48  0 0 0 0 .22  0 0 0 1.7 -.72')}${
+    leafWash ? tile('wash', leafWash) : noiseFill('wash', (0.8 / R).toFixed(4), 3, 21, '0 0 0 0 .2  0 0 0 0 .27  0 0 0 0 .02  0 0 0 1.3 -.5')}${
     noiseFill('grain', '0.32 0.4', 4, 5, '0 0 0 0 .22  0 0 0 0 .15  0 0 0 0 .04  0 0 0 1.1 -.42')}
 <filter id="${id('smudge')}" ${whole}><feTurbulence type="fractalNoise" baseFrequency="${(1.3 / R).toFixed(4)}" numOctaves="3" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${f(R * 1.4)}" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="${f(R * 0.14)}"/></filter>
 ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
 <radialGradient id="${id('rim')}" cx="50%" cy="50%" r="75%"><stop offset="0.6" stop-color="#6a4a1a" stop-opacity="0"/><stop offset="1" stop-color="#6a4a1a" stop-opacity=".28"/></radialGradient>
 </defs>`);
-  add(`<rect width="${W}" height="${H}" fill="${PAPER}"/><rect width="${W}" height="${H}" filter="${use('paper')}"/>`);
+  add(`<rect width="${W}" height="${H}" fill="${PAPER}"/>${sheet('paper', paper)}`);
 
   // colour smudged over whole hexes, a run of one kind as one shape
   const smudged = (table) => Object.entries(table).map(([look, [fill, opacity]]) => {
@@ -325,8 +331,8 @@ ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
 
   if (ctx.cells.some((c) => c.look === 'ice')) {
     const push = field(`${seed}:ice`);
-    const sheet = cull(ctx, ctx.all.filter((c) => c.look === 'ice')).map(({ loop }) => smooth(resample(loop, R * 0.25), 2).map(([x, y]) => [x + push((x - ox) / R * 1.6, (y - oy) / R * 1.6) * R * 0.16, y + push((x - ox) / R * 1.6 + 40, (y - oy) / R * 1.6) * R * 0.16]));
-    if (sheet.length) add(`<path d="${closed(sheet)}" fill="#e3efea" stroke="#6fa3ad" stroke-width="${f(R * 0.045)}" stroke-linejoin="round" fill-rule="evenodd" opacity=".95"/>`);
+    const floe = cull(ctx, ctx.all.filter((c) => c.look === 'ice')).map(({ loop }) => smooth(resample(loop, R * 0.25), 2).map(([x, y]) => [x + push((x - ox) / R * 1.6, (y - oy) / R * 1.6) * R * 0.16, y + push((x - ox) / R * 1.6 + 40, (y - oy) / R * 1.6) * R * 0.16]));
+    if (floe.length) add(`<path d="${closed(floe)}" fill="#e3efea" stroke="#6fa3ad" stroke-width="${f(R * 0.045)}" stroke-linejoin="round" fill-rule="evenodd" opacity=".95"/>`);
   }
 
   // what each hex holds: `low` lies on open ground, `leafy` on the wood
@@ -415,7 +421,9 @@ ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
     add(`<path d="${d}" fill="#3d3420" opacity=".5" transform="translate(${f(R * 0.07)},${f(h * 1.35)})"/>`);
     add(bark.drawn());
     add(`<path d="${d}" fill="${LEAF}"/>`);
-    add(`<g clip-path="${use('wood')}">${smudged(TINT)}<rect width="${W}" height="${H}" filter="${use('wash')}"/>${fringe.drawn()}${leafy.drawn()}</g>`);
+    // painted leaves lie under each wood's own colour, and thinly over it, so it is never flat
+    const painted = leafWash && sheet('wash', leafWash) + smudged(TINT) + sheet('wash', { ...leafWash, opacity: n2(leafWash.opacity * 0.25) });
+    add(`<g clip-path="${use('wood')}">${leafWash ? painted : smudged(TINT) + sheet('wash')}${fringe.drawn()}${leafy.drawn()}</g>`);
     add(`<path d="${d}" fill="none" stroke="${INK}" stroke-width="${f(R * 0.047)}" stroke-linejoin="round"/>`);
     add(top.drawn());
   }
@@ -465,7 +473,7 @@ ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
       ? { font: "'IM Fell English', Georgia, serif", italic: true, size: 0.34, spacing: 0.01, fill: '#a9f1ff', halo: '#053c44', haloWidth: 0.08 }
       : { font: "Almendra, 'IM Fell English', Georgia, serif", weight: 'bold', size: 0.4, spacing: 0.02, fill: '#fffbe9', halo: '#120d04', haloWidth: 0.1 }) }));
   add(gridAndNumbers(ctx, { stroke: INK, opacity: 0.5, width: 0.014, fill: '#fffef6', halo: INK, haloWidth: 0.06, weight: 700, font: "Alegreya, 'IM Fell English', Georgia, serif", size: 0.23 }));
-  add(`<rect width="${W}" height="${H}" filter="${use('grain')}" opacity=".34" pointer-events="none"/>`);
+  add(`<rect width="${W}" height="${H}" filter="${use('grain')}" opacity="${paper ? 0.2 : 0.34}" pointer-events="none"/>`);
   add(`<rect width="${W}" height="${H}" fill="${use('rim')}" pointer-events="none"/>`);
   return out.join('');
 }

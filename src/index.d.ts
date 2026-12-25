@@ -36,6 +36,17 @@ export interface HexMap {
   here?: string | null;
 }
 
+/** A tiling picture, laid over the style's flat colour. */
+export interface Texture {
+  /** Where the picture is: a URL or a data URI. */
+  href: string;
+  /** How many times a hex's size (centre to corner) one tile spans. Default 12. */
+  size?: number;
+  /** How strongly it shows over the flat colour, 0 to 1. Default 1. */
+  opacity?: number;
+}
+export type TextureKind = 'paper' | 'wood';
+
 export interface DrawOptions {
   /** Default 'classic-atlas', which also draws any id it doesn't know. */
   style?: StyleId;
@@ -54,6 +65,9 @@ export interface DrawOptions {
   window?: Hex[];
   /** CSS font families in place of the style's own. */
   fonts?: Partial<Record<FontKind, string>>;
+  /** Pictures for the paper and the woods' leaves, in place of the ones the
+   *  style makes itself. Only Fairytale Forest takes them. */
+  textures?: Partial<Record<TextureKind, Texture>>;
 }
 
 export interface DrawnMap {
@@ -73,6 +87,7 @@ export const LOOKS: Look[];
 export const ROUTES: RouteKind[];
 export const PLACES: PlaceKind[];
 export const FONTS: FontKind[];
+export const TEXTURES: TextureKind[];
 /** The styles, by id: read `name` for a menu. */
 export const STYLES: Record<StyleId, { readonly id: StyleId; readonly name: string }>;
 

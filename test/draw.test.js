@@ -263,3 +263,28 @@ test('a hex short of the edge does not run on, nor does one left past the map\'s
   assert.ok(regions('0805') > 1);
   assert.ok(!regions('0804'));
 });
+
+test("Fairytale Forest lays a caller's paper and leaves in place of its own, and no other style does", () => {
+  const wooded = { grid, hexes: [{ hex: '0202', look: 'forest' }, { hex: '0302', look: 'dense_forest' }] };
+  const textures = { paper: { href: '/p.webp?a=1&b="2"', size: 10, opacity: 0.5 }, wood: { href: '/leaves.webp' } };
+  const draw = (style, given) => drawHexMap(wooded, { style, size: 30, id: 'm', seed: 's', textures: given }).svg;
+  const images = (svg) => [...svg.matchAll(/<pattern [^>]*><image href="([^"]*)" width="([^"]*)"/g)].map((m) => m.slice(1));
+  const own = draw('fairytale-forest');
+  assert.deepEqual(images(own), []);
+  const both = draw('fairytale-forest', textures);
+  assert.deepEqual(images(both), [['/p.webp?a=1&amp;b=&quot;2&quot;', '300.0'], ['/leaves.webp', '360.0']]);
+  assert.match(both, /fill="url\(#[^"]*paper\)" opacity="0.5"/);
+  // each is its own choice, and one with no picture is as if not given
+  assert.deepEqual(images(draw('fairytale-forest', { wood: textures.wood })).length, 1);
+  assert.equal(draw('fairytale-forest', { paper: {}, wood: null }), own);
+  for (const style of ['classic-atlas', 'pen-and-ink']) assert.equal(draw(style, textures), draw(style), style);
+  // the picture holds still on the map as the window moves: tiles start at the map's own corner
+  const start = (window) => {
+    const drawn = drawHexMap(wooded, { style: 'fairytale-forest', size: 30, id: 'm', seed: 's', textures, window });
+    const [, x, y] = drawn.svg.match(/<pattern [^>]*x="([^"]*)" y="([^"]*)"/).map(Number);
+    const [cx, cy] = drawn.centre('0302');
+    return [cx - x, cy - y];
+  };
+  const [a, b] = [start([[2, 1], [3, 1]]), start([[1, 1], [2, 1], [3, 1], [3, 2]])];
+  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.2, `${a} / ${b}`);
+});
