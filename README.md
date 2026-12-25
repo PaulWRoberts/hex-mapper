@@ -54,7 +54,7 @@ that doesn't parse, are left out.
 
 | Field | What it holds |
 |---|---|
-| `grid` | `orientation` (`flat` or `pointy`), `shifted` (`even` or `odd`: the columns, or rows on a pointy grid, that sit half a hex further along), `cols`, `rows`, `first` (the first number, default 1), `scheme` (default `ccrr`) |
+| `grid` | `orientation` (`flat` or `pointy`), `shifted` (`even` or `odd`: the columns, or rows on a pointy grid, that sit half a hex further along), `cols`, `rows`, `first` (the first number, default 1), `scheme` (default `ccrr`), `frame` (the part of the grid the map is, below) |
 | `hexes` | `{hex, look}`, with a look from the list below |
 | `routes` | `{id, kind, hexes}`: a `river`, `road` or `track` through two hexes or more, each next to the one before |
 | `places` | `{id, hex, kind, name}`: a `town`, `village`, `ruin`, `lair`, `stronghold` or `mark` |
@@ -82,7 +82,11 @@ They are generic on purpose. Map your own game's terrains onto them.
 | `fonts` | the style's | `{place, label, number}`: CSS font families |
 | `textures` | none | `{paper, wood}`: tiling pictures for Fairytale Forest, each `{href, size, opacity}` (below) |
 
-A grid of up to 400 hexes is drawn whole. On a bigger one you get 17 by 13
+To make a map of part of a larger grid, give the grid a `frame`: `[3, 27, 1, 18]`
+is columns 3 to 27 and rows 1 to 18. It is always drawn whole, and the editing
+helpers keep to it. Hexes keep their numbers, so you can move any edge later.
+
+Without a frame, a grid of up to 400 hexes is drawn whole. On a bigger one you get 17 by 13
 hexes round `here`, or round the first hex given, unless you pass `window`.
 
 ### Textures
@@ -162,6 +166,8 @@ const { svg } = drawHexMap(records(grid, shapes));
 |---|---|
 | `layRoute(grid, laying, hex)` | lays a route a tap at a time |
 | `traceRoute(grid, laying, hex)` | lays one by dragging, filling in the hexes a quick hand skips |
+| `brushStroke(grid, stroke, hex, reach)` | the hexes a brush has covered in a drag, to paint or rub out |
+| `brushOver(grid, hex, reach)` | the hexes a brush covers at one spot |
 | `eraseAt(shapes, hex)` | the id of the topmost shape on a hex |
 | `replaced(shapes, kind, hex)` | the shape a new one takes the place of |
 | `sameMark(old, shape)` | whether a mark would change nothing |

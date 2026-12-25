@@ -17,12 +17,12 @@
 <p>
   <label>Style <select id="style"></select></label>
   <label>Tool <select id="tool"></select></label>
-  <output id="said">Pick a tool, then tap a hex. Drag to trace a road.</output>
+  <output id="said">Pick a tool, then drag to paint, rub out or trace a road.</output>
 </p>
 <div id="map"></div>
 <script type="module">
   import { drawHexMap, LOOKS, STYLES } from '../src/index.js';
-  import { eraseAt, LOOK_NAMES, records, replaced, traceRoute } from '../src/editing.js';
+  import { brushStroke, eraseAt, LOOK_NAMES, records, replaced, traceRoute } from '../src/editing.js';
   import { island } from './island.mjs';
 
   const $ = (id) => document.getElementById(id);
@@ -40,6 +40,7 @@
     ...island.places.map((p) => ({ id: `s${next++}`, kind: 'place', hex: p.hex, what: p.kind, name: p.name })),
   ];
   let laying = null;
+  let stroke = null;
   let drawn;
 
   function draw() {
@@ -62,12 +63,20 @@
     const hex = hexUnder(event);
     if (!hex) return;
     if ($('tool').value === 'road') laying = { what: 'road', hexes: [hex] };
-    else mark(hex);
+    else { stroke = brushStroke(island.grid, null, hex); mark(hex); }
     draw();
   });
   window.addEventListener('pointermove', (event) => {
-    const hex = laying && hexUnder(event);
-    if (!hex || hex === laying.hexes.at(-1)) return;
+    const hex = (laying || stroke) && hexUnder(event);
+    if (!hex) return;
+    if (stroke) {
+      const before = stroke.hexes.length;
+      stroke = brushStroke(island.grid, stroke, hex);
+      stroke.hexes.slice(before).forEach(mark);
+      if (stroke.hexes.length > before) draw();
+      return;
+    }
+    if ( hex === laying.hexes.at(-1)) return;
     const traced = traceRoute(island.grid, laying, hex);
     laying = traced.laying;
     if (traced.refused) $('said').textContent = traced.refused;
@@ -76,9 +85,10 @@
   window.addEventListener('pointerup', () => {
     if (laying?.hexes.length > 1) shapes = [...shapes, { id: `s${next++}`, kind: 'route', ...laying }];
     laying = null;
+    stroke = null;
     draw();
   });
-  window.addEventListener('pointercancel', () => { laying = null; draw(); });
+  window.addEventListener('pointercancel', () => { laying = null; stroke = null; draw(); });
   $('style').addEventListener('change', draw);
   draw();
 </script>

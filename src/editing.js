@@ -8,7 +8,7 @@
 // `hex_label` {hex, text} and `here` {hex}. Each names hexes by their
 // printed numbers. `records` turns them into what drawHexMap takes.
 
-import { hexLine, label, neighbours, onGrid, parseLabel } from './grid.js';
+import { hexesIn, hexLine, label, neighbours, onGrid, parseLabel } from './grid.js';
 
 /** drawHexMap's records for the shapes (and a route being
  *  laid, `laying`: its hexes so far). */
@@ -31,8 +31,8 @@ export function hexesOf(shape) {
 }
 
 /**
- * The hexes in sight: the whole grid when it is small (a book's map), else
- * a window round what is drawn and `focus` (We are here?, else the newest
+ * The hexes in sight: all of the grid's frame when it has one, the whole
+ * grid when it is small (a book's map), else a window round what is drawn and `focus` (We are here?, else the newest
  * mark). It never moves while what is drawn stays `margin` hexes inside the
  * window kept from before (`kept`, the last answer's `bounds`), so the
  * paper doesn't jump under the mapper's pen; it grows `grow` hexes further
@@ -54,9 +54,9 @@ export function sightOf(grid, shapes, focus = null, { kept: given = null, was = 
   const scheme = grid.scheme ?? 'ccrr';
   const lastCol = f + grid.cols - 1; const lastRow = f + grid.rows - 1;
   let kept = given;
-  let bounds = [f, lastCol, f, lastRow];
+  let bounds = grid.frame ?? [f, lastCol, f, lastRow];
   let drawn = null;
-  if (grid.cols * grid.rows > whole) {
+  if (!grid.frame && grid.cols * grid.rows > whole) {
     const seen = [...shapes.flatMap(hexesOf), ...(focus ? [focus] : [])].map((h) => parseLabel(h, scheme)).filter(Boolean);
     const middle = [f + Math.floor(grid.cols / 2), f + Math.floor(grid.rows / 2)];
     const at = parseLabel(focus ?? '', scheme) ?? seen.at(-1) ?? middle;
@@ -83,9 +83,7 @@ export function sightOf(grid, shapes, focus = null, { kept: given = null, was = 
       bounds = [c0, c1, r0, r1];
     }
   }
-  const hexes = [];
-  for (let c = bounds[0]; c <= bounds[1]; c += 1) for (let r = bounds[2]; r <= bounds[3]; r += 1) hexes.push([c, r]);
-  return { bounds, hexes, need: drawn };
+  return { bounds, hexes: hexesIn(bounds), need: drawn };
 }
 
 /** The kept window with each side brought in that what is drawn (`need`) has
@@ -165,6 +163,37 @@ export function traceRoute(grid, laying, hex, most = 60) {
     longer.push(label(step, scheme));
   }
   return { laying: { ...laying, hexes: longer }, refused: '' };
+}
+
+/** The hexes a brush covers with its middle on `hex`: those within `reach`
+ *  steps of it (0: that hex alone, 1: three across, 2: five), on the map. */
+export function brushOver(grid, hex, reach = 0) {
+  const scheme = grid.scheme ?? 'ccrr';
+  const at = parseLabel(hex, scheme);
+  if (!at) return [];
+  // stepped over the map's edge and back, so a brush half off it still covers what is on it
+  const open = { ...grid, first: -999, cols: 9999, rows: 9999, frame: null };
+  const found = new Map([[String(at), at]]);
+  let edge = [at];
+  for (let step = 0; step < reach; step += 1) {
+    edge = edge.flatMap((h) => neighbours(open, h).map(([, there]) => there)).filter((h) => !found.has(String(h)) && found.set(String(h), h));
+  }
+  return [...found.values()].filter((h) => onGrid(grid, h)).map((h) => label(h, scheme));
+}
+
+/**
+ * A drag through `hex` with a brush, to paint or rub out: answers the stroke
+ * so far, {at, hexes}, each hex once in the order the brush came to it.
+ * Start with null. Hexes a quick hand skipped are covered too.
+ */
+export function brushStroke(grid, stroke, hex, reach = 0) {
+  const scheme = grid.scheme ?? 'ccrr';
+  const at = parseLabel(hex, scheme);
+  if (!at || hex === stroke?.at) return stroke;
+  const way = stroke ? hexLine(grid, parseLabel(stroke.at, scheme), at).filter((h) => onGrid(grid, h)) : [at];
+  const hexes = new Set(stroke?.hexes);
+  for (const h of way) for (const covered of brushOver(grid, label(h, scheme), reach)) hexes.add(covered);
+  return { at: hex, hexes: [...hexes] };
 }
 
 /** What a tap with the eraser on `hex` takes off: the topmost thing there,

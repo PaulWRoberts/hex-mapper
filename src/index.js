@@ -3,7 +3,7 @@
 //
 //   drawHexMap({
 //     grid:   {orientation: 'flat' | 'pointy', shifted: 'even' | 'odd',
-//              cols, rows, first: 1, scheme: 'ccrr' | 'cc.rr'},
+//              cols, rows, first: 1, scheme: 'ccrr' | 'cc.rr', frame: [2, 9, 1, 6]},
 //     hexes:  [{hex: '0805', look: 'forest'}, …],      // what each hex is
 //     routes: [{id, kind: 'river' | 'road' | 'track', hexes: ['0401', …]}],  // two hexes or more
 //     places: [{id, hex, kind: 'town' | 'village' | 'ruin' | 'lair' |
@@ -54,7 +54,7 @@ const pictures = (given) => Object.fromEntries(TEXTURES.filter((k) => given?.[k]
 
 /** Draw the map. See the top of this file for the records and options. */
 export function drawHexMap(map, options = {}) {
-  const grid = map.grid;
+  const grid = { ...map.grid, frame: null };     // the frame says what shows; the ground runs on past it
   const scheme = grid.scheme ?? 'ccrr';
   const style = STYLES[options.style] ?? classicAtlas;
   const R = Math.max(1, options.size ?? 40);
@@ -71,7 +71,7 @@ export function drawHexMap(map, options = {}) {
     if (at && LOOKS.includes(h.look)) found.set(label(at, scheme), { hex: label(at, scheme), at, look: h.look });
   }
   const cells = [...found.values()];
-  let shown = options.window ?? windowOf(grid, parse(map.here ?? '') ?? cells[0]?.at ?? null);
+  let shown = options.window ?? windowOf(map.grid, parse(map.here ?? '') ?? cells[0]?.at ?? null);
   if (!shown.length) shown = [[grid.first ?? 1, grid.first ?? 1]];     // nothing to show: one hex of paper
   // the drawing's frame: every shown hex's corners, scaled by R, plus a margin
   let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;

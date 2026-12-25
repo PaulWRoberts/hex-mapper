@@ -3,8 +3,10 @@
 // it; underneath it is worked in axial coordinates. Centres lie in a plane
 // where a hex's centre to corner is 1 and y grows southward. `grid` is
 // {orientation: 'flat' | 'pointy', shifted: 'even' | 'odd', cols, rows,
-// first, scheme: 'ccrr' | 'cc.rr'}: `shifted` names the columns (flat) or
-// rows (pointy) that sit half a hex further along.
+// first, scheme: 'ccrr' | 'cc.rr', frame}: `shifted` names the columns (flat)
+// or rows (pointy) that sit half a hex further along. `frame` is the part of
+// the grid the map is, [first column, last column, first row, last row],
+// numbered as the whole grid is; without one the map is the whole grid.
 
 const ROOT3 = Math.sqrt(3);
 const FLAT = [['N', [0, -1]], ['NE', [1, -1]], ['SE', [1, 0]], ['S', [0, 1]], ['SW', [-1, 1]], ['NW', [-1, 0]]];
@@ -25,10 +27,18 @@ export function fromAxial(grid, [q, r]) {
   return [q + Math.floor((r + sign(grid) * (r & 1)) / 2), r];
 }
 
-/** Whether a hex is inside the grid's numbered bounds. */
+/** Whether a hex is on the map: inside the grid's numbered bounds, and its frame. */
 export function onGrid(grid, [col, row]) {
   const f = first(grid);
+  if (grid.frame && !(col >= grid.frame[0] && col <= grid.frame[1] && row >= grid.frame[2] && row <= grid.frame[3])) return false;
   return col >= f && col < f + grid.cols && row >= f && row < f + grid.rows;
+}
+
+/** Every hex from the first column and row to the last, a column at a time. */
+export function hexesIn([c0, c1, r0, r1]) {
+  const found = [];
+  for (let c = c0; c <= c1; c += 1) for (let r = r0; r <= r1; r += 1) found.push([c, r]);
+  return found;
 }
 
 /** Where a hex's centre lies: [x, y]. */
@@ -101,9 +111,10 @@ export function parseLabel(text, scheme = 'ccrr') {
   return match ? [Number(match[1]), Number(match[2])] : null;
 }
 
-/** The hexes to draw: the whole grid when it is small (a book's map),
- *  else a window of `cols` × `rows` around `at` kept inside the grid. */
+/** The hexes to draw: all of the grid's frame when it has one, or of a
+ *  small grid (a book's map), else a window of `cols` × `rows` around `at` kept inside the grid. */
 export function windowOf(grid, at, { cols = 17, rows = 13, whole = 400 } = {}) {
+  if (grid.frame) return hexesIn(grid.frame);
   const f = first(grid);
   let c0 = f; let r0 = f; let w = grid.cols; let h = grid.rows;
   if (grid.cols * grid.rows > whole) {
@@ -112,7 +123,5 @@ export function windowOf(grid, at, { cols = 17, rows = 13, whole = 400 } = {}) {
     c0 = Math.max(f, Math.min(ac - Math.floor(w / 2), f + grid.cols - w));
     r0 = Math.max(f, Math.min(ar - Math.floor(h / 2), f + grid.rows - h));
   }
-  const found = [];
-  for (let c = c0; c < c0 + w; c += 1) for (let r = r0; r < r0 + h; r += 1) found.push([c, r]);
-  return found;
+  return hexesIn([c0, c0 + w - 1, r0, r0 + h - 1]);
 }
