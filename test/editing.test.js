@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adjacent, eraseAt, layRoute, records, replaced, sameMark, sightOf, traceRoute } from '../src/editing.js';
-import { LOOKS, PLACES, ROUTES } from '../src/index.js';
+import { adjacent, brushOver, brushStroke, eraseAt, layRoute, records, replaced, sameMark, sightOf, traceRoute } from '../src/editing.js';
+import { drawHexMap, LOOKS, onGrid, PLACES, ROUTES } from '../src/index.js';
 import { LOOK_NAMES, PLACE_NAMES, ROUTE_NAMES } from '../src/editing.js';
 
 const small = { orientation: 'flat', shifted: 'even', cols: 19, rows: 12, first: 1, scheme: 'ccrr' };
@@ -173,4 +173,40 @@ test('a route traced along the sheet\'s edge stays on the sheet', () => {
   const { laying } = traceRoute(edge, { what: 'road', hexes: ['0212'] }, '0412');
   assert.equal(laying.hexes.at(-1), '0412');
   for (let i = 1; i < laying.hexes.length; i += 1) assert.ok(adjacent(edge, laying.hexes[i - 1], laying.hexes[i]), laying.hexes.join(' '));
+});
+
+const framed = { ...big, frame: [40, 60, 45, 55] };
+
+test('a framed map is its frame, however much of it is drawn, and keeps its numbers', () => {
+  for (const shapes of [[], [{ kind: 'hex', hex: '4045' }], [{ kind: 'hex', hex: '1010' }]]) {
+    const seen = sightOf(framed, shapes);
+    assert.deepEqual(seen.bounds, framed.frame);
+    assert.equal(seen.hexes.length, 21 * 11);
+  }
+  assert.ok(onGrid(framed, [40, 45]) && onGrid(framed, [60, 55]));
+  assert.ok(!onGrid(framed, [39, 45]) && !onGrid(framed, [40, 56]));
+  const drawn = drawHexMap({ grid: framed, hexes: [{ hex: '4045', look: 'water' }] });
+  assert.equal(drawn.hexAt(...drawn.centre('4045')), '4045');
+  assert.equal(drawn.hexAt(...drawn.centre('3945')), null);
+});
+
+test('a brush covers the hexes round its middle, and only those on the map', () => {
+  assert.deepEqual([0, 1, 2].map((reach) => brushOver(framed, '5050', reach).length), [1, 7, 19]);
+  // in the corner, what is off the map is left out
+  const corner = brushOver(framed, '4045', 1);
+  assert.ok(corner.includes('4045') && corner.length < 7);
+  assert.ok(corner.every((h) => Number(h.slice(0, 2)) >= 40 && Number(h.slice(2)) >= 45));
+});
+
+test('a stroke covers every hex between, once each, out to the edge', () => {
+  let stroke = brushStroke(framed, null, '5050');
+  assert.deepEqual(stroke, { at: '5050', hexes: ['5050'] });
+  assert.equal(brushStroke(framed, stroke, '5050'), stroke);
+  stroke = brushStroke(framed, stroke, '5045');               // five hexes in one move, to the top row
+  assert.deepEqual(stroke.hexes, ['5050', '5049', '5048', '5047', '5046', '5045']);
+  stroke = brushStroke(framed, stroke, '5050');               // back over them: nothing new
+  assert.equal(stroke.hexes.length, 6);
+  const wide = brushStroke(framed, brushStroke(framed, null, '5050', 1), '5052', 1);
+  assert.equal(new Set(wide.hexes).size, wide.hexes.length);
+  assert.equal(wide.hexes.length, 7 + 3 + 3);
 });

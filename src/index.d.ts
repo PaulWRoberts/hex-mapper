@@ -1,6 +1,6 @@
 import type { Grid, Hex, Point } from './grid.js';
 
-export type { FlatDirection, Grid, Hex, Point, PointyDirection, Scheme } from './grid.js';
+export type { Bounds, FlatDirection, Grid, Hex, Point, PointyDirection, Scheme } from './grid.js';
 export { hexLine, label, neighbours, onGrid, parseLabel } from './grid.js';
 
 /** What a hex can be drawn as. */
@@ -49,7 +49,7 @@ export interface DrawOptions {
   numbers?: boolean;
   /** Give each map on one page its own, so their SVG ids don't clash. */
   id?: string;
-  /** The hexes to draw. Default: the whole grid up to 400 hexes, else a
+  /** The hexes to draw. Default: the grid's frame, the whole grid up to 400 hexes, else a
    *  window round `here` or the first hex. */
   window?: Hex[];
   /** CSS font families in place of the style's own. */
