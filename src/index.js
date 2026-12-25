@@ -10,7 +10,8 @@
 //               'stronghold' | 'mark', name}],
 //     labels: [{id, hex, text}],
 //     here:   '0907',                                 // or null
-//   }, {style: 'classic-atlas' | 'fairytale-forest' | 'pen-and-ink', size: 40, seed,
+//   }, {style: 'classic-atlas' | 'fairytale-forest' | 'pen-and-ink' |
+//      'modern-setting', size: 40, seed,
 //      numbers: true, id: 'hm', fonts, textures})
 //   → {svg, width, height, centre(label) → [x, y], hexAt(x, y) → label | null}
 //
@@ -22,6 +23,7 @@
 import { centre as unitCentre, corners as unitCorners, hexAt as unitHexAt, label, neighbours, onGrid, parseLabel, windowOf } from './grid.js';
 import classicAtlas from './styles/classic-atlas.js';
 import fairytaleForest from './styles/fairytale-forest.js';
+import modernSetting from './styles/modern-setting.js';
 import penAndInk from './styles/pen-and-ink.js';
 
 export { hexLine, label, neighbours, onGrid, parseLabel } from './grid.js';
@@ -39,7 +41,7 @@ export const FONTS = ['place', 'label', 'number'];
 /** What `textures` can lay a tiling picture under, in the styles that take one. */
 export const TEXTURES = ['paper', 'wood'];
 /** The styles, by id. */
-export const STYLES = { 'classic-atlas': classicAtlas, 'fairytale-forest': fairytaleForest, 'pen-and-ink': penAndInk };
+export const STYLES = { 'classic-atlas': classicAtlas, 'fairytale-forest': fairytaleForest, 'pen-and-ink': penAndInk, 'modern-setting': modernSetting };
 
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

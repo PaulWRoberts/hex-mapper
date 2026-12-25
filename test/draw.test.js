@@ -117,6 +117,51 @@ test("Fairytale Forest's wood keeps its edge and its marks as the window grows, 
   }
 });
 
+// every point of a Modern Setting map's marks near a hex, measured from that hex
+const modern = (hexes, from, near = '0404', reach = 75) => {
+  const d = drawHexMap({ grid: { ...grid, cols: 12, rows: 9 }, hexes, routes: [], places: [] }, { style: 'modern-setting', size: 30, window: from, numbers: false });
+  const [x, y] = d.centre(near);
+  return { flecks: [...d.svg.matchAll(/M(-?[\d.]+),(-?[\d.]+)l(-?[\d.]+),(-?[\d.]+)(?=[M"])/g)].map((m) => [m[1] - x, m[2] - y, +m[3], +m[4]]).filter(([a, b]) => Math.hypot(a, b) < reach),
+    trees: [...d.svg.matchAll(/<use href="#hm-map-crown(\d+)" transform="translate\(([-\d.]+),([-\d.]+)\)/g)].map((m) => [m[2] - x, m[3] - y, +m[1], 0]).filter(([a, b]) => Math.hypot(a, b) < reach) };
+};
+const lost = (one, two) => one.filter((p) => !two.some((q) => p.every((n, i) => Math.abs(n - q[i]) < 0.35))).length;
+const square = (from, to) => { const w = []; for (let c = from; c <= to; c += 1) for (let r = from; r <= to; r += 1) w.push([c, r]); return w; };
+
+test('Modern Setting keeps every mark still as the window grows, and as a far hex is painted', () => {
+  for (const look of ['hills', 'mountains', 'forest', 'grass', 'craggy_forest', 'hilly_forest', 'broken', 'swamp', 'water', 'ice', 'desert']) {
+    const hexes = ['0403', '0404', '0504'].map((hex) => ({ hex, look }));
+    const here = modern(hexes, square(2, 7));
+    assert.ok(here.flecks.length + here.trees.length > 20, look);
+    for (const [why, there] of [['window', modern(hexes, square(1, 9))], ['paint', modern([...hexes, { hex: '0807', look }, { hex: '0808', look: 'mountains' }], square(2, 7))]]) {
+      for (const part of ['flecks', 'trees']) assert.ok(lost(here[part], there[part]) <= here[part].length * 0.02, `${look}, ${why}: ${lost(here[part], there[part])} of ${here[part].length} ${part} moved`);
+    }
+  }
+});
+
+test('Modern Setting leaves an island dry: whatever is washed or clipped round a hole keeps it', () => {
+  const ring = ['0302', '0402', '0502', '0303', '0503', '0404', '0304', '0504'].map((hex) => ({ hex, look: 'water' }));
+  const { svg } = drawHexMap({ grid, hexes: [...ring, { hex: '0403', look: 'hills' }] }, { style: 'modern-setting', size: 30 });
+  const [clips, body] = [svg.slice(0, svg.indexOf('</defs>')), svg.slice(svg.indexOf('url(#hm-map-lift)'))];      // past the ground's own hexes
+  const washed = [...(clips + body).matchAll(/<path [^>]*d="([^"]*Z[^"]*)"[^>]*>/g)].filter((m) => m[1].match(/Z/g).length > 1 && m[1].match(/L/g).length > 25 && !/fill="none"/.test(m[0]));
+  assert.ok(washed.length > 1);
+  for (const [tag] of washed) assert.match(tag, /(fill|clip)-rule="evenodd"/);
+});
+
+test('Modern Setting leaves a hex nobody has painted as bare paper', () => {
+  const flecks = (hexes) => (drawHexMap({ grid, hexes }, { style: 'modern-setting', size: 30 }).svg.match(/M[\d.-]+,[\d.-]+l/g) ?? []).length;
+  assert.equal(flecks([]), 0);
+  assert.ok(flecks([{ hex: '0403', look: 'clear' }]) > 0);
+});
+
+test('Modern Setting draws every look in a way of its own', () => {
+  const drawn = new Map(LOOKS.map((look) => [look, drawHexMap({ grid, hexes: [{ hex: '0303', look }] }, { style: 'modern-setting', size: 30 }).svg]));
+  assert.equal(new Set(drawn.values()).size, LOOKS.length);
+  const has = (part) => LOOKS.filter((look) => drawn.get(look).includes(part));
+  assert.deepEqual(has('id="hm-map-crown').sort(), LOOKS.filter((l) => l.endsWith('forest') || l === 'jungle').sort());
+  assert.deepEqual(has('id="hm-map-peaks"').sort(), ['broken', 'craggy_forest', 'mountains', 'volcano']);      // rock, wherever it stands
+  assert.deepEqual(has('data-water'), ['water']);
+});
+
 test('a lake with only wood about it lies in the wood, with no edge between them', () => {
   const ring = ['0302', '0402', '0502', '0303', '0503', '0404', '0304', '0504'];
   const edge = (looks) => drawHexMap({ grid, hexes: looks }, { style: 'fairytale-forest', size: 30 }).svg.match(/<clipPath id="hm-map-wood"><path d="([^"]*)"/)[1].match(/M/g).length;
@@ -277,7 +322,7 @@ test("Fairytale Forest lays a caller's paper and leaves in place of its own, and
   // each is its own choice, and one with no picture is as if not given
   assert.deepEqual(images(draw('fairytale-forest', { wood: textures.wood })).length, 1);
   assert.equal(draw('fairytale-forest', { paper: {}, wood: null }), own);
-  for (const style of ['classic-atlas', 'pen-and-ink']) assert.equal(draw(style, textures), draw(style), style);
+  for (const style of ['classic-atlas', 'pen-and-ink', 'modern-setting']) assert.equal(draw(style, textures), draw(style), style);
   // the picture holds still on the map as the window moves: tiles start at the map's own corner
   const start = (window) => {
     const drawn = drawHexMap(wooded, { style: 'fairytale-forest', size: 30, id: 'm', seed: 's', textures, window });

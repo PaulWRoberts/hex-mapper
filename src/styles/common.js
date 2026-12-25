@@ -75,7 +75,7 @@ export function placeMark(kind, x, y, s, { ink = INK, paper = '#fbf6e8', flag = 
  * Places, We are here? and labels, over everything but the grid. A place's
  * name and a label each have their own face: `name` and `label` are
  * {font, size (× R), weight, fill, halo, haloWidth (× R), spacing (× R),
- * caps, italic}, any left out from `font`, `ink` and `halo`, or a function of the
+ * caps, italic, turn (degrees)}, any left out from `font`, `ink` and `halo`, or a function of the
  * place or label that answers one. `mark(kind, x, y, hex)`
  * draws a place in the style's own way, dead centre on its hex, and
  * `nameAt(x, y)` says where its name then goes.
@@ -113,7 +113,7 @@ const own = (ctx, kind) => (ctx.fonts[kind] ? { font: ctx.fonts[kind] } : {});
 function text(ctx, x, y, words, t, attr) {
   const R = ctx.R;
   const body = t.caps ? String(words).toUpperCase() : words;
-  return `<text x="${f(x)}" y="${f(y)}" font-family="${t.font}" font-size="${f(R * t.size)}"${t.weight ? ` font-weight="${t.weight}"` : ''}${t.italic ? ' font-style="italic"' : ''}${t.spacing ? ` letter-spacing="${f(R * t.spacing)}"` : ''} text-anchor="middle" fill="${t.fill}"${t.halo ? ` stroke="${t.halo}" stroke-width="${f(R * t.haloWidth)}" stroke-linejoin="round" paint-order="stroke"` : ''} ${attr}>${ctx.esc(body)}</text>`;
+  return `<text x="${f(x)}" y="${f(y)}" font-family="${t.font}" font-size="${f(R * t.size)}"${t.weight ? ` font-weight="${t.weight}"` : ''}${t.italic ? ' font-style="italic"' : ''}${t.spacing ? ` letter-spacing="${f(R * t.spacing)}"` : ''} text-anchor="middle"${t.turn ? ` transform="rotate(${t.turn} ${f(x)} ${f(y)})"` : ''} fill="${t.fill}"${t.halo ? ` stroke="${t.halo}" stroke-width="${f(R * t.haloWidth)}" stroke-linejoin="round" paint-order="stroke"` : ''} ${attr}>${ctx.esc(body)}</text>`;
 }
 
 /** The grid's lines and the hexes' printed numbers. */
