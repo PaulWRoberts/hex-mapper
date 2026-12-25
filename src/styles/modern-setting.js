@@ -7,6 +7,7 @@
 // Every mark is made from where it lies on the map, never from the order things
 // are drawn in, so painting a hex changes only the ground about it.
 
+import { ornateFrame } from '../frame.js';
 import { hexAt, label as labelOf, neighbours } from '../grid.js';
 import { chance, lattice, plain } from '../lattice.js';
 import { closed, open } from '../outline.js';
@@ -26,6 +27,8 @@ const HILL = new Set(['hills', 'broken']);
 const MIRE = new Set(['swamp', 'bog']);
 const BASE = '#c4d6a8';
 const PAPER = '#ece0c0';        // hexes nobody has painted
+const HAZE = '#ecdcb6';         // the bare edge the land fades into
+const MARGIN = '#c3a277';       // the aged margin outside the frame
 // each look's ground, washed into its neighbours'
 const GROUND = { clear: BASE, grass: '#93c391', fields: '#d9cf97', desert: '#ead9ab', hills: '#cfc48f', broken: '#c3b48d', mountains: '#b9ad92', volcano: '#b9a78f',
   swamp: '#a4c9b8', bog: '#b5ad80', ice: '#eaf3f3', city: '#e2d5a6', water: '#c3d2a6' };
@@ -114,6 +117,12 @@ function underlay(L, grid, seed, [n1, n2, n3, n4]) {
   return last;
 }
 
+/** Where the frame lies in the sheet's margin; null when `pad` leaves it no room. */
+function sheetEdge({ R, width, height, pad }) {
+  const u = R / 42; const m = R * 0.38;       // small enough to leave the corner hexes their numbers
+  return pad < 0.7 * R ? null : { u, m, across: width - 2 * m, down: height - 2 * m };
+}
+
 function draw(ctx) {
   const { R, width: W, height: H, origin: [ox, oy], seed } = ctx;
   const out = []; const add = (s) => { if (s) out.push(s); }; const defs = [];
@@ -176,7 +185,6 @@ function draw(ctx) {
   mottle('grain', 0.6, 0.6, 2, 3, '0 0 0 0 .15  0 0 0 0 .13  0 0 0 0 .08  0 0 1.5 0 -.68');
   const sheet = (n, opacity) => `<rect width="${W}" height="${H}" filter="${use(n)}" opacity="${opacity}"/>`;
   const whole = `maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"`;
-  defs.push(`<radialGradient id="${id('rim')}" cx=".5" cy=".5" r=".73"><stop offset=".68" stop-color="#8f8769" stop-opacity="0"/><stop offset="1" stop-color="#857c60" stop-opacity=".6"/></radialGradient>`);
 
   /* ---- the ground ---- */
   add(`<rect width="${W}" height="${H}" fill="${ground.includes(0) ? PAPER : BASE}"/>`);
@@ -414,7 +422,14 @@ function draw(ctx) {
   if (river && wood) { defs.push(`<mask id="${id('dry')}" ${whole}><rect width="${W}" height="${H}" fill="#fff"/>${sea ? `<path fill-rule="evenodd" d="${area(sea, -0.02)}" fill="#000"/>` : ''}</mask>`); add(`<g mask="${use('dry')}">${river}</g>`); }
 
   /* ---- the paper, the grid, the ways and the lettering ---- */
-  add(`${sheet('grain', 0.3)}<rect width="${W}" height="${H}" fill="${use('rim')}"/>`);
+  add(`${sheet('grain', 0.3)}`);
+  // the land fades into the paper before it meets the frame, most at the corners
+  const edge = sheetEdge(ctx);
+  if (edge) {
+    const { m, u, across, down } = edge; const c = 74 * u;
+    add(`<g filter="${use('wash')}" fill="${HAZE}"><path fill-rule="evenodd" d="M${f(-R)},${f(-R)}H${f(W + R)}V${f(H + R)}H${f(-R)}ZM${f(m + 14 * u)},${f(m + 14 * u)}v${f(down - 28 * u)}h${f(across - 28 * u)}v${f(28 * u - down)}Z" opacity=".85"/>`
+      + `<path d="${[[m, m, 1, 1], [m + across, m, -1, 1], [m, m + down, 1, -1], [m + across, m + down, -1, -1]].map(([x, y, a, b]) => `M${f(x)},${f(y)}h${f(a * c)}q${f(-a * c * 0.15)},${f(b * c * 0.85)} ${f(-a * c)},${f(b * c)}z`).join('')}"/></g>`);
+  }
   const dim = { fill: '#eef5dc', halo: '#1d3a2c' };
   const grid = gridAndNumbers(ctx, { stroke: '#1c2418', opacity: 0.42, width: 0.017, fill: '#3a3a2a', halo: HALO, haloWidth: 0.045, size: 0.19, weight: 500, font: FACE, on: Object.fromEntries([...WOOD].map((l) => [l, dim])) });
   add(network(ctx, 'track', { amp: 0.3, wiggles: 1.1, layers: [{ stroke: HALO, width: 0.13, opacity: 0.9 }, { stroke: '#a8322a', width: 0.066, dash: [0.001, 0.118] }] }));
@@ -426,7 +441,14 @@ function draw(ctx) {
     mark: (kind, x, y) => `<g transform="translate(${f(x)},${f(y)}) scale(${(R * 0.0165).toFixed(3)})" data-place="${kind}">${MARK[kind] ?? cross}</g>`,
     name: { size: 0.34, weight: 500, haloWidth: 0.1 },
     label: ({ hex }) => ({ size: 0.62, weight: 700, italic: true, fill: tint(ctx.look.get(hex)), haloWidth: 0.14, turn: -8 }) }));
+  if (edge) {
+    const { m, u, across, down } = edge; const ring = `M0,0H${W}V${H}H0ZM${f(m)},${f(m)}v${f(down)}h${f(across)}v${f(-down)}Z`;
+    mottle('age', 0.012 / u, 0.018 / u, 4, 11, '0 0 0 0 .32  0 0 0 0 .2  0 0 0 0 .1  2.6 0 0 0 -1.05');
+    defs.push(`<clipPath id="${id('ring')}"><path clip-rule="evenodd" d="${ring}"/></clipPath>`);
+    add(`<g data-frame="" pointer-events="none"><g clip-path="${use('ring')}"><rect width="${W}" height="${H}" fill="${MARGIN}"/>${sheet('age', 0.6)}<path d="M0,0H${W}V${H}H0Z" fill="none" stroke="#4a3018" stroke-width="${f(12 * u)}" opacity=".5" filter="${use('soft')}"/></g>`
+      + `<g transform="translate(${f(m)},${f(m)})">${ornateFrame(across, down, { size: u })}</g></g>`);
+  }
   return `<defs>${defs.join('')}</defs>${out.join('')}`;
 }
 
-export default { id: 'modern-setting', name: 'Modern Setting', draw };
+export default { id: 'modern-setting', name: 'Modern Setting', pad: 0.95, draw };      // a margin wide enough for its frame

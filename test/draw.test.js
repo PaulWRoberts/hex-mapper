@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drawHexMap, junctions, LOOKS, routeLine, STYLES } from '../src/index.js';
+import { ornateFrame } from '../src/frame.js';
 import { inset, loops } from '../src/outline.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -142,7 +143,7 @@ test('Modern Setting leaves an island dry: whatever is washed or clipped round a
   const ring = ['0302', '0402', '0502', '0303', '0503', '0404', '0304', '0504'].map((hex) => ({ hex, look: 'water' }));
   const { svg } = drawHexMap({ grid, hexes: [...ring, { hex: '0403', look: 'hills' }] }, { style: 'modern-setting', size: 30 });
   const [clips, body] = [svg.slice(0, svg.indexOf('</defs>')), svg.slice(svg.indexOf('url(#hm-map-lift)'))];      // past the ground's own hexes
-  const washed = [...(clips + body).matchAll(/<path [^>]*d="([^"]*Z[^"]*)"[^>]*>/g)].filter((m) => m[1].match(/Z/g).length > 1 && m[1].match(/L/g).length > 25 && !/fill="none"/.test(m[0]));
+  const washed = [...(clips + body).matchAll(/<path [^>]*d="([^"]*Z[^"]*)"[^>]*>/g)].filter((m) => m[1].match(/Z/g).length > 1 && m[1].match(/L/g)?.length > 25 && !/fill="none"/.test(m[0]));
   assert.ok(washed.length > 1);
   for (const [tag] of washed) assert.match(tag, /(fill|clip)-rule="evenodd"/);
 });
@@ -151,6 +152,28 @@ test('Modern Setting leaves a hex nobody has painted as bare paper', () => {
   const flecks = (hexes) => (drawHexMap({ grid, hexes }, { style: 'modern-setting', size: 30 }).svg.match(/M[\d.-]+,[\d.-]+l/g) ?? []).length;
   assert.equal(flecks([]), 0);
   assert.ok(flecks([{ hex: '0403', look: 'clear' }]) > 0);
+});
+
+test('Modern Setting stands in an ornate frame, clear of every hex number, unless the margin has no room for it', () => {
+  for (const orientation of ['flat', 'pointy']) for (const shifted of ['even', 'odd']) {
+    const map = drawHexMap({ grid: { ...grid, orientation, shifted }, hexes: [] }, { style: 'modern-setting', size: 42 });
+    assert.match(map.svg, /<g data-frame=""/);
+    // the corner scrollwork's own outline, in the drawing's units (42: one of its own is one of these)
+    const deep = (x) => (x < 48 ? 44 : x < 64 ? 40 - (x - 48) * 0.7 : x < 82 ? 28 - (x - 64) * 0.6 : 18);
+    for (const [, x, y, name] of map.svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>(\d{4})</g)) {
+      const [a, b] = [Math.min(+x, map.width - x), Math.min(+y, map.height - y)].map((n) => n - 42 * 0.38);
+      assert.ok(b - 8 > deep(a - 10) || a - 10 > deep(b - 8), `${orientation} ${shifted}: ${name} lies under the frame`);
+    }
+  }
+  assert.doesNotMatch(drawHexMap({ grid, hexes: [] }, { style: 'modern-setting', pad: 4 }).svg, /data-frame/);
+});
+
+test('the frame keeps its bars and corners inside a box of any size, and takes other colours', () => {
+  const drawn = ornateFrame(800, 600);
+  assert.equal(drawn.match(/<g transform="matrix\(-?1 0 0 -?1 [\d. ]+\)"><path d="M0 0/g).length, 4);
+  assert.match(drawn, /^<g transform="scale\(1\)">/);
+  assert.match(ornateFrame(110, 600), /^<g transform="scale\(0.5\)">/);
+  assert.match(ornateFrame(800, 600, { colours: { gold: '#abcdef' } }), /#abcdef/);
 });
 
 test('Modern Setting draws every look in a way of its own', () => {

@@ -14,6 +14,7 @@
   "exports": {
     ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
     "./editing": { "types": "./src/editing.d.ts", "default": "./src/editing.js" },
+    "./frame": { "types": "./src/frame.d.ts", "default": "./src/frame.js" },
     "./grid": { "types": "./src/grid.d.ts", "default": "./src/grid.js" },
     "./package.json": "./package.json"
   },

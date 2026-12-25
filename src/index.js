@@ -85,7 +85,7 @@ export function drawHexMap(map, options = {}) {
   const scheme = grid.scheme ?? 'ccrr';
   const style = STYLES[options.style] ?? classicAtlas;
   const R = Math.max(1, options.size ?? 40);
-  const pad = options.pad ?? Math.round(R * 0.6);
+  const pad = options.pad ?? Math.round(R * (style.pad ?? 0.6));
   // the drawing's ids start with a letter; pass `id` to tell two maps on one page apart
   const uid = `hm-${String(options.id ?? 'map').replace(/[^A-Za-z0-9_-]/g, '')}`;
   const seed = options.seed ?? 'hexmap';
@@ -121,7 +121,7 @@ export function drawHexMap(map, options = {}) {
   if (map.grid.frame) cells = cells.filter((c) => onGrid(map.grid, c.at));
   const past = runOn(map.grid, scheme, shown, new Map(cells.map((c) => [c.hex, c.look])));
   const ctx = {
-    grid, scheme, R, width, height, origin: [ox, oy], uid, seed, esc, centre, corners, inWindow,
+    grid, scheme, R, pad, width, height, origin: [ox, oy], uid, seed, esc, centre, corners, inWindow,
     shown: shown.map((h) => ({ hex: label(h, scheme), at: h })),
     // the hexes to fill: the window's, and those of `ring` 1 just past the map's edge
     // (a city or a volcano is one thing in one hex, so it isn't drawn again there)

@@ -112,6 +112,11 @@ Modern Setting models the land rather than stamping it, so it takes four or five
 times as long to draw as the others: about half a second for a map of 250 hexes.
 On a map being painted, draw it when a stroke ends rather than as the pointer moves.
 
+It stands in an ornate frame, in the margin. The same frame is yours to put round
+something else: `ornateFrame(width, height, { size, colours })` from
+`hex-mapper/frame` gives its SVG elements, corners `REACH` units long and bars
+`DEPTH` deep. A `pad` under 0.7 of a hex's `size` leaves no room, so none is drawn.
+
 ## The answer
 
 `drawHexMap` returns `{svg, width, height, style, centre, hexAt}`.

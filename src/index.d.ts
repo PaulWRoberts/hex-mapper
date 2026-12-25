@@ -52,7 +52,8 @@ export interface DrawOptions {
   style?: StyleId;
   /** A hex's centre to corner, in pixels. Default 40. */
   size?: number;
-  /** The margin round the hexes, in pixels. Default 0.6 of `size`. */
+  /** The margin round the hexes, in pixels. Default 0.6 of `size`; 0.95 in
+   *  Modern Setting, whose frame stands in it (none is drawn under 0.7). */
   pad?: number;
   /** The same map and seed always draw the same picture. */
   seed?: string;
