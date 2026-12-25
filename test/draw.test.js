@@ -147,6 +147,12 @@ test('Modern Setting leaves an island dry: whatever is washed or clipped round a
   for (const [tag] of washed) assert.match(tag, /(fill|clip)-rule="evenodd"/);
 });
 
+test('Modern Setting leaves a hex nobody has painted as bare paper', () => {
+  const flecks = (hexes) => (drawHexMap({ grid, hexes }, { style: 'modern-setting', size: 30 }).svg.match(/M[\d.-]+,[\d.-]+l/g) ?? []).length;
+  assert.equal(flecks([]), 0);
+  assert.ok(flecks([{ hex: '0403', look: 'clear' }]) > 0);
+});
+
 test('Modern Setting draws every look in a way of its own', () => {
   const drawn = new Map(LOOKS.map((look) => [look, drawHexMap({ grid, hexes: [{ hex: '0303', look }] }, { style: 'modern-setting', size: 30 }).svg]));
   assert.equal(new Set(drawn.values()).size, LOOKS.length);

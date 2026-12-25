@@ -25,6 +25,7 @@ const PEAK = new Set(['mountains', 'volcano']);
 const HILL = new Set(['hills', 'broken']);
 const MIRE = new Set(['swamp', 'bog']);
 const BASE = '#c4d6a8';
+const PAPER = '#ece0c0';        // hexes nobody has painted
 // each look's ground, washed into its neighbours'
 const GROUND = { clear: BASE, grass: '#93c391', fields: '#d9cf97', desert: '#ead9ab', hills: '#cfc48f', broken: '#c3b48d', mountains: '#b9ad92', volcano: '#b9a78f',
   swamp: '#a4c9b8', bog: '#b5ad80', ice: '#eaf3f3', city: '#e2d5a6', water: '#c3d2a6' };
@@ -178,10 +179,15 @@ function draw(ctx) {
   defs.push(`<radialGradient id="${id('rim')}" cx=".5" cy=".5" r=".73"><stop offset=".68" stop-color="#8f8769" stop-opacity="0"/><stop offset="1" stop-color="#857c60" stop-opacity=".6"/></radialGradient>`);
 
   /* ---- the ground ---- */
-  add(`<rect width="${W}" height="${H}" fill="${BASE}"/>`);
+  add(`<rect width="${W}" height="${H}" fill="${ground.includes(0) ? PAPER : BASE}"/>`);
   const tones = new Map();
   for (const c of ctx.all) { const colour = GROUND[c.look] ?? UNDERWOOD; tones.set(colour, `${tones.get(colour) ?? ''}${closed([ctx.corners(c.at, 1.05)])}`); }
   add(`<g filter="${use('wash')}">${[...tones].map(([colour, d]) => `<path d="${d}" fill="${colour}"/>`).join('')}</g>${sheet('streak', 0.4)}${sheet('lift', 0.7)}`);
+  // a hex nobody has painted is bare paper, so the unknown never passes for open country
+  if (ground.includes(0)) {
+    const blank = L.depth(ground.map((n) => (n ? 0 : 1)));
+    add(`<path fill-rule="evenodd" d="${area(blank, -0.04)}" fill="${PAPER}" filter="${use('soft')}"/>`);
+  }
   const grass = pen();
   const bare = (x, y) => v(wood, x, y) < -0.22 && v(sea, x, y) < -0.12 && v(crag, x, y) < -0.1 && v(hill, x, y) < -0.05;
   const settled = ctx.places.map((p) => middle(p.hex));
@@ -189,12 +195,12 @@ function draw(ctx) {
   const steps = Array.from({ length: 22 }, (_, i) => -0.6 + i * 0.055);
   grass.along(lie, steps, (x, y, l) => {
     if (!bare(x, y) || settled.some(([a, b]) => hypot(a - x, b - y) < 0.42)) return 0;
-    const look = lookAt(x, y); if (n4(x * 0.9 + steps[l] * 4, y * 1.3) < -0.1) return 0.03;
+    const look = lookAt(x, y); if (!look) return 0; if (n4(x * 0.9 + steps[l] * 4, y * 1.3) < -0.1) return 0.03;
     return look === 'ice' ? 0 : look === 'desert' || look === 'fields' ? 0.3 : 0.86;
   }, { len: 0.07, heavy: [0.22] });
   // and round the foot of the hills and woods
-  if (hill) grass.along(hill, [-0.24, -0.13], (x, y, l) => (v(wood, x, y) < -0.1 && v(sea, x, y) < -0.12 && v(crag, x, y) < -0.1 && n4(x * 1.2, y * 1.2 + l * 0.1) > -0.05 ? 0.8 : 0), { tag: 1 });
-  if (wood) grass.along(wood, [-0.4, -0.3], (x, y, l) => (v(hill, x, y) < -0.2 && v(sea, x, y) < -0.12 && v(crag, x, y) < -0.1 && n4(x * 1.2, y * 1.2 + l * 0.1) > -0.05 ? 0.8 : 0), { tag: 2 });
+  if (hill) grass.along(hill, [-0.24, -0.13], (x, y, l) => (lookAt(x, y) && v(wood, x, y) < -0.1 && v(sea, x, y) < -0.12 && v(crag, x, y) < -0.1 && n4(x * 1.2, y * 1.2 + l * 0.1) > -0.05 ? 0.8 : 0), { tag: 1 });
+  if (wood) grass.along(wood, [-0.4, -0.3], (x, y, l) => (lookAt(x, y) && v(hill, x, y) < -0.2 && v(sea, x, y) < -0.12 && v(crag, x, y) < -0.1 && n4(x * 1.2, y * 1.2 + l * 0.1) > -0.05 ? 0.8 : 0), { tag: 2 });
 
   const free = (x, y) => v(wood, x, y) < -0.15 && v(sea, x, y) < -0.12 && v(crag, x, y) < -0.05;
   let crops = '';
