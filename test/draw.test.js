@@ -58,7 +58,7 @@ test("the woods', ice's and volcano's marks are drawn in every style, not only t
   // an ink only that look's own mark uses
   const inks = {
     'classic-atlas': { pine_forest: '#0f5c4c', ice: '#4b5358', volcano: '#e63a26', thorny_forest: '#3f5a12' },
-    'fairytale-forest': { pine_forest: '#2c5c4a', ice: '#3a6a7a', volcano: '#c8402a' },
+    'fairytale-forest': { pine_forest: '#2f6a4d', ice: '#3f7f8c', volcano: '#d8402a', desert: '#7a5a24' },
   };
   for (const [style, marks] of Object.entries(inks)) {
     for (const look of LOOKS) {
@@ -102,6 +102,31 @@ test('Ink and Parchment inks a shore only where water meets ground: the sea runs
 });
 
 const span = (from) => { const w = []; for (let c = from; c <= 6; c += 1) for (let r = from; r <= 6; r += 1) w.push([c, r]); return w; };
+
+test("Fairytale Forest's wood keeps its edge and its marks as the window grows, and as a far hex is painted", () => {
+  const drawn = (from, more = []) => {
+    const hexes = [['0404', 'craggy_forest'], ['0405', 'swamp'], ...more].map(([hex, look]) => ({ hex, look }));
+    const d = drawHexMap({ grid, hexes }, { style: 'fairytale-forest', size: 30, window: span(from) });
+    const [x, y] = d.centre('0404');
+    return [...d.svg.match(/<clipPath id="hm-map-wood"><path d="([^"]*)"/)[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [m[1] - x, m[2] - y]);
+  };
+  const near = drawn(3);
+  for (const [i, other] of [drawn(1), drawn(3, [['0604', 'forest']])].entries()) {
+    const kept = near.filter(([x, y]) => other.some(([a, b]) => Math.hypot(x - a, y - b) < 0.3));
+    assert.equal(kept.length, near.length, `case ${i}`);
+  }
+});
+
+test('a lake with only wood about it lies in the wood, with no edge between them', () => {
+  const ring = ['0302', '0402', '0502', '0303', '0503', '0404', '0304', '0504'];
+  const edge = (looks) => drawHexMap({ grid, hexes: looks }, { style: 'fairytale-forest', size: 30 }).svg.match(/<clipPath id="hm-map-wood"><path d="([^"]*)"/)[1].match(/M/g).length;
+  const wood = ring.map((hex) => ({ hex, look: 'forest' }));
+  assert.equal(edge([...wood, { hex: '0403', look: 'water' }]), 1);
+  assert.equal(edge([...wood, { hex: '0403', look: 'grass' }]), 2);
+  // at the map's own edge the wood stops short of the water
+  const acrosses = (looks) => [...drawHexMap({ grid, hexes: looks }, { style: 'fairytale-forest', size: 30 }).svg.match(/<clipPath id="hm-map-wood"><path d="([^"]*)"/)[1].matchAll(/(-?[\d.]+),/g)].map((m) => Number(m[1]));
+  assert.equal(Math.min(...acrosses([{ hex: '0203', look: 'forest' }, { hex: '0103', look: 'water' }])), Math.min(...acrosses([{ hex: '0203', look: 'forest' }])));
+});
 
 test("Classic Setting's shore and symbols keep still as the window grows", () => {
   const drawn = (from) => {
