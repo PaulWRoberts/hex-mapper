@@ -80,9 +80,25 @@ They are generic on purpose. Map your own game's terrains onto them.
 | `id` | `'map'` | give each map on one page its own |
 | `window` | see below | the hexes to draw, as `[[col, row], …]` |
 | `fonts` | the style's | `{place, label, number}`: CSS font families |
+| `textures` | none | `{paper, wood}`: tiling pictures for Fairytale Forest, each `{href, size, opacity}` (below) |
 
 A grid of up to 400 hexes is drawn whole. On a bigger one you get 17 by 13
 hexes round `here`, or round the first hex given, unless you pass `window`.
+
+### Textures
+
+Fairytale Forest makes its own paper grain and leaf wash. To use painted ones,
+pass seamless pictures. The library has none of its own:
+
+```js
+drawHexMap(map, {
+  style: 'fairytale-forest',
+  textures: { paper: { href: '/parchment.webp', size: 14 }, wood: { href: '/leaves.webp', size: 11, opacity: 0.6 } },
+});
+```
+
+`size` is how many times a hex's size one tile spans, and `opacity` how strongly
+it shows over the flat colour. The other styles ignore them.
 
 ## The answer
 

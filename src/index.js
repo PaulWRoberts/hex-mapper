@@ -11,7 +11,7 @@
 //     labels: [{id, hex, text}],
 //     here:   '0907',                                 // or null
 //   }, {style: 'classic-atlas' | 'fairytale-forest' | 'pen-and-ink', size: 40, seed,
-//      numbers: true, id: 'hm', fonts})
+//      numbers: true, id: 'hm', fonts, textures})
 //   → {svg, width, height, centre(label) → [x, y], hexAt(x, y) → label | null}
 //
 // A look is generic (LOOKS below), never a game's terrain id: the caller
@@ -36,6 +36,8 @@ export const ROUTES = ['river', 'road', 'track'];
 export const PLACES = ['town', 'village', 'ruin', 'lair', 'stronghold', 'mark'];
 /** The kinds of lettering `fonts` can name a font family for. */
 export const FONTS = ['place', 'label', 'number'];
+/** What `textures` can lay a tiling picture under, in the styles that take one. */
+export const TEXTURES = ['paper', 'wood'];
 /** The styles, by id. */
 export const STYLES = { 'classic-atlas': classicAtlas, 'fairytale-forest': fairytaleForest, 'pen-and-ink': penAndInk };
 
@@ -43,6 +45,12 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // a caller's CSS font family, safe inside a double-quoted attribute
 const family = (text) => String(text).replace(/"/g, "'").replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// a caller's tiling pictures: {href (escaped), size (× a hex's size), opacity}
+const pictures = (given) => Object.fromEntries(TEXTURES.filter((k) => given?.[k]?.href).map((k) => {
+  const { href, size, opacity } = given[k];
+  return [k, { href: esc(href), size: size > 0 ? Number(size) : 12, opacity: opacity >= 0 && opacity <= 1 ? Number(opacity) : 1 }];
+}));
 
 /** Draw the map. See the top of this file for the records and options. */
 export function drawHexMap(map, options = {}) {
@@ -95,6 +103,7 @@ export function drawHexMap(map, options = {}) {
     labels: (map.labels ?? []).filter((l) => parse(l.hex) && String(l.text ?? '').trim()),
     here: map.here && parse(map.here) ? label(parse(map.here), scheme) : null,
     numbers: options.numbers !== false,
+    textures: pictures(options.textures),
     // each kind of lettering's font family in place of the style's own
     fonts: Object.fromEntries(FONTS.filter((k) => options.fonts?.[k]).map((k) => [k, family(options.fonts[k])])),
   };
