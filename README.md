@@ -85,6 +85,10 @@ To make a map of part of a larger grid, give the grid a `frame`: `[3, 27, 1, 18]
 is columns 3 to 27 and rows 1 to 18. It is always drawn whole, and the editing
 helpers keep to it. Hexes keep their numbers, so you can move any edge later.
 
+Terrain in the hexes at the map's edge is drawn on to the border, past the last
+hex, so ground painted to the edge leaves no gap there. A window inside a larger
+grid does the same only where it meets the map's own edge.
+
 Without a frame, a grid of up to 400 hexes is drawn whole. On a bigger one you get 17 by 13
 hexes round `here`, or round the first hex given, unless you pass `window`.
 

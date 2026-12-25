@@ -9,7 +9,7 @@
 //
 // Symbols are drawn once, in units of a hex's size round 0, 0, and used many times.
 
-import { corners as unitCorners, label as labelOf, neighbours as around, onGrid } from '../grid.js';
+import { corners as unitCorners, label as labelOf, neighbours as around } from '../grid.js';
 import { closed, loops, open, smooth } from '../outline.js';
 import { field, rng } from '../random.js';
 import { gridAndNumbers, lines, marks, network } from './common.js';
@@ -175,8 +175,7 @@ function draw(ctx) {
     box.x0 = Math.min(box.x0, x); box.y0 = Math.min(box.y0, y); box.x1 = Math.max(box.x1, x); box.y1 = Math.max(box.y1, y);
   }
 
-  // every hex in the frame and a little past it. One off the grid takes the
-  // commonest ground of those it touches on it, so the country runs to the frame
+  // every hex in the frame and a little past it, so the country runs to the frame
   const near = new Map(ctx.shown.map((c) => [c.hex, c.at]));
   let edge = [...near.values()];
   for (let ring = 0; ring < 2; ring += 1) {
@@ -184,13 +183,7 @@ function draw(ctx) {
     for (const h of edge) for (const there of beside(h)) if (!near.has(name(there))) { near.set(name(there), there); next.push(there); }
     edge = next;
   }
-  const looks = new Map();
-  for (const [hex, h] of near) {
-    if (onGrid(grid, h)) { looks.set(hex, ctx.look.get(hex) ?? null); continue; }
-    const count = new Map();
-    for (const there of beside(h)) if (onGrid(grid, there)) { const k = ctx.look.get(name(there)) ?? null; count.set(k, (count.get(k) ?? 0) + 1); }
-    looks.set(hex, [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null);
-  }
+  const looks = new Map([...near.keys()].map((hex) => [hex, ctx.look.get(hex) ?? null]));
   const plate = (look) => PLATE[look] ?? PAPER;
 
   /* the flat colours. A water hex is first laid with the ground of the shores
@@ -253,7 +246,7 @@ function draw(ctx) {
   const stream = rivers.flatMap(({ points }) => points);
   const signs = [];
   for (const c of ctx.cells) {
-    if (taken.has(c.hex)) continue;            // a place stands alone on its hex's colour
+    if (c.ring || taken.has(c.hex)) continue;  // only the colour runs on past the map; a place stands alone on its hex's colour
     const mid = ctx.centre(c.at);
     if (c.look === 'city') { signs.push(symbol('city', () => silhouette('city', grid.orientation), mid, 1, PLATE.city)); continue; }
     if (!SYMBOL[c.look]) continue;
