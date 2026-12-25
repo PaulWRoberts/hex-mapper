@@ -75,7 +75,8 @@ export function placeMark(kind, x, y, s, { ink = INK, paper = '#fbf6e8', flag = 
  * Places, We are here? and labels, over everything but the grid. A place's
  * name and a label each have their own face: `name` and `label` are
  * {font, size (× R), weight, fill, halo, haloWidth (× R), spacing (× R),
- * caps}, any left out from `font`, `ink` and `halo`. `mark(kind, x, y, hex)`
+ * caps, italic}, any left out from `font`, `ink` and `halo`, or a function of the
+ * place or label that answers one. `mark(kind, x, y, hex)`
  * draws a place in the style's own way, dead centre on its hex, and
  * `nameAt(x, y)` says where its name then goes.
  */
@@ -88,12 +89,12 @@ export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', her
     const r = rng(`${ctx.seed}:${p.id ?? p.hex}`);
     const mx = mark ? x : x + (r() - 0.5) * R * 0.3; const my = mark ? y : y + (r() - 0.5) * R * 0.2;
     out.push(mark ? mark(p.kind, mx, my, p.hex) : placeMark(p.kind, mx, my, R * 0.62, { ink, paper, dot }));
-    if (p.name) out.push(text(ctx, ...nameAt(mx, my), p.name, { font, size: 0.24, fill: ink, halo, haloWidth: 0.07, ...name, ...own(ctx, 'place') }, 'data-place-name=""'));
+    if (p.name) out.push(text(ctx, ...nameAt(mx, my), p.name, { font, size: 0.24, fill: ink, halo, haloWidth: 0.07, ...faceOf(name, p), ...own(ctx, 'place') }, 'data-place-name=""'));
   }
   for (const l of ctx.labels) {
     if (!ctx.inWindow.has(l.hex)) continue;
     const [x, y] = ctx.centre(l.hex);
-    out.push(text(ctx, x, y + R * 0.1, l.text, { font, size: 0.32, weight: 'bold', spacing: 0.03, fill: ink, halo, haloWidth: 0.09, ...label, ...own(ctx, 'label') }, 'data-label=""'));
+    out.push(text(ctx, x, y + R * 0.1, l.text, { font, size: 0.32, weight: 'bold', spacing: 0.03, fill: ink, halo, haloWidth: 0.09, ...faceOf(label, l), ...own(ctx, 'label') }, 'data-label=""'));
   }
   if (ctx.here && ctx.inWindow.has(ctx.here)) {
     const [x, y] = ctx.centre(ctx.here);
@@ -102,6 +103,9 @@ export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', her
   return out.join('');
 }
 
+// a face, or the one a function gives this place or label
+const faceOf = (face, record) => (typeof face === 'function' ? face(record) : face);
+
 // the caller's own font for a kind of lettering, over the style's
 const own = (ctx, kind) => (ctx.fonts[kind] ? { font: ctx.fonts[kind] } : {});
 
@@ -109,23 +113,23 @@ const own = (ctx, kind) => (ctx.fonts[kind] ? { font: ctx.fonts[kind] } : {});
 function text(ctx, x, y, words, t, attr) {
   const R = ctx.R;
   const body = t.caps ? String(words).toUpperCase() : words;
-  return `<text x="${f(x)}" y="${f(y)}" font-family="${t.font}" font-size="${f(R * t.size)}"${t.weight ? ` font-weight="${t.weight}"` : ''}${t.spacing ? ` letter-spacing="${f(R * t.spacing)}"` : ''} text-anchor="middle" fill="${t.fill}"${t.halo ? ` stroke="${t.halo}" stroke-width="${f(R * t.haloWidth)}" stroke-linejoin="round" paint-order="stroke"` : ''} ${attr}>${ctx.esc(body)}</text>`;
+  return `<text x="${f(x)}" y="${f(y)}" font-family="${t.font}" font-size="${f(R * t.size)}"${t.weight ? ` font-weight="${t.weight}"` : ''}${t.italic ? ' font-style="italic"' : ''}${t.spacing ? ` letter-spacing="${f(R * t.spacing)}"` : ''} text-anchor="middle" fill="${t.fill}"${t.halo ? ` stroke="${t.halo}" stroke-width="${f(R * t.haloWidth)}" stroke-linejoin="round" paint-order="stroke"` : ''} ${attr}>${ctx.esc(body)}</text>`;
 }
 
 /** The grid's lines and the hexes' printed numbers. */
-export function gridAndNumbers(ctx, { stroke = '#1d1608', opacity = 0.45, width = 0.018, fill = '#fff', halo = '#1a1208', font = 'Georgia, serif', size = 0.24, on = {} } = {}) {
+export function gridAndNumbers(ctx, { stroke = '#1d1608', opacity = 0.45, width = 0.018, fill = '#fff', halo = '#1a1208', font = 'Georgia, serif', size = 0.24, weight = null, haloWidth = 0.06, on = {} } = {}) {
   const R = ctx.R;
   const cells = ctx.shown.map(({ at }) => `M${ctx.corners(at).map(([x, y]) => `${f(x)},${f(y)}`).join('L')}Z`).join('');
   let out = `<path d="${cells}" fill="none" stroke="${stroke}" stroke-width="${f(width * R)}" opacity="${opacity}"/>`;
   if (ctx.numbers) {
     // lining figures, so a number reads 0101, not o1o1, in an old-style face
-    out += `<g font-family="${ctx.fonts.number ?? font}" font-size="${f(size * R)}" style="font-variant-numeric:lining-nums" text-anchor="middle" fill="${fill}"${halo ? ` stroke="${halo}" stroke-width="${f(0.06 * R)}" paint-order="stroke"` : ''}>${
+    out += `<g font-family="${ctx.fonts.number ?? font}" font-size="${f(size * R)}"${weight ? ` font-weight="${weight}"` : ''} style="font-variant-numeric:lining-nums" text-anchor="middle" fill="${fill}"${halo ? ` stroke="${halo}" stroke-width="${f(haloWidth * R)}" paint-order="stroke"` : ''}>${
       ctx.shown.map(({ hex, at }) => {
         const [x, y] = ctx.centre(at);
         const top = ctx.grid.orientation === 'flat' ? y - R * 0.866 + size * R * 1.15 : y - R * 0.62;
         // over a dark plate the number takes its own ink and halo
         const plate = on[ctx.look.get(hex)];
-        const ink = plate ? ` fill="${plate.fill}" stroke="${plate.halo}" stroke-width="${f(0.06 * R)}" paint-order="stroke"` : '';
+        const ink = plate ? ` fill="${plate.fill}" stroke="${plate.halo}" stroke-width="${f(haloWidth * R)}" paint-order="stroke"` : '';
         return `<text x="${f(x)}" y="${f(top)}"${ink}>${hex}</text>`;
       }).join('')}</g>`;
   }
