@@ -413,7 +413,8 @@ function draw(ctx) {
   let grit = ''; let furrows = '';
   // how far inside a hex a point is: 0 at its middle, 1 on its edge
   const turn = ctx.grid.orientation === 'flat' ? Math.PI / 6 : 0;
-  const deep = (dx, dy) => Math.max(...[0, 1, 2].map((i) => Math.abs(dx * Math.cos(turn + (i * Math.PI) / 3) + dy * Math.sin(turn + (i * Math.PI) / 3)))) / (R * 0.866);
+  const [[ca, sa], [cb, sb], [cc, sc]] = [0, 1, 2].map((i) => [Math.cos(turn + (i * Math.PI) / 3), Math.sin(turn + (i * Math.PI) / 3)]);
+  const deep = (dx, dy) => Math.max(Math.abs(dx * ca + dy * sa), Math.abs(dx * cb + dy * sb), Math.abs(dx * cc + dy * sc)) / (R * 0.866);
   for (const c of ctx.cells) {
     const [cx, cy] = ctx.centre(c.at); const r = rng(`${ctx.seed}:${c.hex}`);
     const mine = (list, d = 1.7) => list.filter(([x, y]) => Math.hypot(x - cx, y - cy) < R * d);
@@ -457,9 +458,10 @@ function draw(ctx) {
           const cut = () => { if (from && Math.hypot(to[0] - from[0], to[1] - from[1]) > R * 0.05) furrows += `M${f(from[0])},${f(from[1])}L${f(to[0])},${f(to[1])}`; from = null; };
           for (let u = -1; u < 1; u += 0.05) {
             const dx = (ux * u - uy * v) * R; const dy = (uy * u + ux * v) * R;
-            const by = strips.map(([sx, sy]) => Math.hypot(dx - sx, dy - sy)); const least = Math.min(...by);
-            const next = Math.min(...by.filter((_, i) => i !== k));
-            if (by[k] === least && next - least > R * 0.06 && deep(dx, dy) < 0.94 && r() > 0.05 && free([cx + dx, cy + dy], 0.02)) {
+            // on this strip: nearer its middle than any other's, with a gap between
+            const own = Math.hypot(dx - strips[k][0], dy - strips[k][1]);
+            const ours = deep(dx, dy) < 0.94 && strips.every(([sx, sy], i) => i === k || Math.hypot(dx - sx, dy - sy) - own > R * 0.06);
+            if (ours && r() > 0.05 && free([cx + dx, cy + dy], 0.02)) {
               to = [cx + dx, cy + dy]; from ??= to;
             } else cut();
           }
