@@ -80,7 +80,7 @@ export function placeMark(kind, x, y, s, { ink = INK, paper = '#fbf6e8', flag = 
  * draws a place in the style's own way, dead centre on its hex, and
  * `nameAt(x, y)` says where its name then goes.
  */
-export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', hereHalo = '', font = 'Georgia, serif', halo = '#fbf6e8', dot, name = {}, label = {}, mark = null, nameAt = (x, y) => [x, y + ctx.R * 0.42] } = {}) {
+export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', hereHalo = '', hereScale = 1, font = 'Georgia, serif', halo = '#fbf6e8', dot, name = {}, label = {}, mark = null, nameAt = (x, y) => [x, y + ctx.R * 0.42] } = {}) {
   const R = ctx.R;
   const out = [];
   for (const p of ctx.places) {
@@ -98,7 +98,7 @@ export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', her
   }
   if (ctx.here && ctx.inWindow.has(ctx.here)) {
     const [x, y] = ctx.centre(ctx.here);
-    out.push(`<g transform="translate(${f(x)},${f(y + R * 0.15)})" data-here="${ctx.here}">${hereHalo && `<circle r="${f(R * 0.24)}" fill="none" stroke="${hereHalo}" stroke-width="${f(R * 0.14)}"/><circle r="${f(R * 0.1)}" fill="${hereHalo}"/>`}<circle r="${f(R * 0.24)}" fill="none" stroke="${here}" stroke-width="${f(R * 0.07)}"/><circle r="${f(R * 0.06)}" fill="${here}"/><text x="${f(R * 0.3)}" y="${f(-R * 0.16)}" font-family="${font}" font-size="${f(R * 0.3)}" font-weight="bold" fill="${here}"${hereHalo && ` stroke="${hereHalo}" stroke-width="${f(R * 0.07)}" paint-order="stroke"`}>?</text></g>`);
+    out.push(`<g transform="translate(${f(x)},${f(y + R * 0.15)})${hereScale === 1 ? '' : ` scale(${hereScale})`}" data-here="${ctx.here}">${hereHalo && `<circle r="${f(R * 0.24)}" fill="none" stroke="${hereHalo}" stroke-width="${f(R * 0.14)}"/><circle r="${f(R * 0.1)}" fill="${hereHalo}"/>`}<circle r="${f(R * 0.24)}" fill="none" stroke="${here}" stroke-width="${f(R * 0.07)}"/><circle r="${f(R * 0.06)}" fill="${here}"/><text x="${f(R * 0.3)}" y="${f(-R * 0.16)}" font-family="${font}" font-size="${f(R * 0.3)}" font-weight="bold" fill="${here}"${hereHalo && ` stroke="${hereHalo}" stroke-width="${f(R * 0.07)}" paint-order="stroke"`}>?</text></g>`);
   }
   return out.join('');
 }
@@ -116,8 +116,12 @@ function text(ctx, x, y, words, t, attr) {
   return `<text x="${f(x)}" y="${f(y)}" font-family="${t.font}" font-size="${f(R * t.size)}"${t.weight ? ` font-weight="${t.weight}"` : ''}${t.italic ? ' font-style="italic"' : ''}${t.spacing ? ` letter-spacing="${f(R * t.spacing)}"` : ''} text-anchor="middle"${t.turn ? ` transform="rotate(${t.turn} ${f(x)} ${f(y)})"` : ''} fill="${t.fill}"${t.halo ? ` stroke="${t.halo}" stroke-width="${f(R * t.haloWidth)}" stroke-linejoin="round" paint-order="stroke"` : ''} ${attr}>${ctx.esc(body)}</text>`;
 }
 
-/** The grid's lines and the hexes' printed numbers. */
-export function gridAndNumbers(ctx, { stroke = '#1d1608', opacity = 0.45, width = 0.018, fill = '#fff', halo = '#1a1208', font = 'Georgia, serif', size = 0.24, weight = null, haloWidth = 0.06, on = {} } = {}) {
+/**
+ * The grid's lines and the hexes' printed numbers. `on` gives a look's numbers
+ * their own {fill, halo}; `blank` ({opacity}) quietens those of hexes nobody
+ * has mapped, and drops their halo.
+ */
+export function gridAndNumbers(ctx, { stroke = '#1d1608', opacity = 0.45, width = 0.018, fill = '#fff', halo = '#1a1208', font = 'Georgia, serif', size = 0.24, weight = null, haloWidth = 0.06, on = {}, blank = null } = {}) {
   const R = ctx.R;
   const cells = ctx.shown.map(({ at }) => `M${ctx.corners(at).map(([x, y]) => `${f(x)},${f(y)}`).join('L')}Z`).join('');
   let out = `<path d="${cells}" fill="none" stroke="${stroke}" stroke-width="${f(width * R)}" opacity="${opacity}"/>`;
@@ -129,7 +133,7 @@ export function gridAndNumbers(ctx, { stroke = '#1d1608', opacity = 0.45, width 
         const top = ctx.grid.orientation === 'flat' ? y - R * 0.866 + size * R * 1.15 : y - R * 0.62;
         // over a dark plate the number takes its own ink and halo
         const plate = on[ctx.look.get(hex)];
-        const ink = plate ? ` fill="${plate.fill}" stroke="${plate.halo}" stroke-width="${f(haloWidth * R)}" paint-order="stroke"` : '';
+        const ink = blank && !ctx.look.has(hex) ? ` stroke="none" opacity="${blank.opacity}"` : plate ? ` fill="${plate.fill}" stroke="${plate.halo}" stroke-width="${f(haloWidth * R)}" paint-order="stroke"` : '';
         return `<text x="${f(x)}" y="${f(top)}"${ink}>${hex}</text>`;
       }).join('')}</g>`;
   }

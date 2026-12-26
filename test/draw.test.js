@@ -356,3 +356,12 @@ test("Fairytale Forest lays a caller's paper and leaves in place of its own, and
   const [a, b] = [start([[2, 1], [3, 1]]), start([[1, 1], [2, 1], [3, 1], [3, 2]])];
   assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.2, `${a} / ${b}`);
 });
+
+test('Ink and Parchment prints its numbers big on what is mapped, and quietly on the bare sheet', () => {
+  const { svg } = drawHexMap(map, { style: 'pen-and-ink', size: 30 });
+  const number = (hex) => svg.match(new RegExp(`<text [^>]*>${hex}</text>`))[0];
+  assert.ok(!number('0303').includes('opacity') && number('0806').includes('opacity="0.6"'));
+  assert.ok(Number(svg.match(/font-size="([\d.]+)"[^>]* style="font-variant-numeric/)[1]) >= 9);
+  // no other style tells them apart
+  assert.ok(!/<text [^>]*opacity[^>]*>0806</.test(drawHexMap(map, { style: 'classic-atlas', size: 30 }).svg));
+});
