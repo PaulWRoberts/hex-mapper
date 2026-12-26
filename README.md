@@ -142,7 +142,7 @@ back to Georgia.
 |---|---|---|---|
 | Classic Setting | Alegreya (800) | Alegreya (800) | Alegreya |
 | Fairytale Forest | IM Fell English SC | Almendra (700) | Alegreya |
-| Ink and Parchment | Alegreya Sans SC (700) | Alegreya Sans SC (800) | Alegreya Sans SC |
+| Ink and Parchment | Alegreya Sans SC (700) | Alegreya Sans SC (800) | Alegreya Sans SC (700) |
 | Modern Setting | Alegreya (500) | Alegreya (700 italic) | Alegreya (500) |
 
 To load them all in a page:

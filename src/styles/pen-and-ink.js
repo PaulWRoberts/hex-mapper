@@ -299,24 +299,25 @@ const WAYS = { tree: 12, pine: 8, hill: 8, peak: 8, volcano: 2, city: 3 };
 const ROOM = { tree: [0.13, 0.3], pine: [0.08, 0.4], hill: [0.24, 0.2], peak: [0.18, 0.4], crag: [0.14, 0.3], mushroom: [0.12, 0.3],
   thorn: [0.12, 0.3], palm: [0.14, 0.3], reed: [0.06, 0.2], pool: [0.18, 0], shard: [0.15, 0.2], dune: [0.2, 0.1], volcano: [0, 0], city: [0, 0] };
 
-// what stands in each kind of ground, first the ones that must find room:
+// what stands in each kind of ground, first the ones that must find room, with
+// paper left between them so a wood or a range never closes up into grey:
 // [stamp, how many, how far apart (× R), how much of the hex it may use]
 const GROUND = {
   clear: [['tuft', 3, 0.5, 0.85]],
   grass: [['tuft', 13, 0.3, 0.92]],
-  forest: [['tree', 22, 0.235, 0.93]],
-  dense_forest: [['tree', 44, 0.17, 1]],
+  forest: [['tree', 15, 0.3, 0.93]],
+  dense_forest: [['tree', 30, 0.215, 1]],
   open_forest: [['tree', 7, 0.36, 0.85], ['tuft', 5, 0.3, 0.9]],
-  pine_forest: [['pine', 40, 0.165, 0.95]],
+  pine_forest: [['pine', 22, 0.24, 0.95]],
   thorny_forest: [['thorn', 11, 0.36, 0.88], ['tree', 6, 0.25, 0.9]],
   fungal_forest: [['mushroom', 9, 0.37, 0.85], ['tree', 10, 0.25, 0.92]],
   boggy_forest: [['pool', 3, 0.6, 0.7], ['tree', 12, 0.25, 0.92], ['still', 5, 0.3, 0.85]],
   craggy_forest: [['crag', 4, 0.6, 0.7], ['tree', 16, 0.23, 0.92]],
   hilly_forest: [['hill', 3, 0.6, 0.6], ['tree', 13, 0.24, 0.92]],
-  jungle: [['palm', 14, 0.31, 0.9], ['tree', 16, 0.2, 0.95]],
-  hills: [['hill', 9, 0.36, 0.82]],
+  jungle: [['palm', 11, 0.36, 0.9], ['tree', 5, 0.3, 0.95]],
+  hills: [['hill', 6, 0.46, 0.82]],
   broken: [['crag', 7, 0.42, 0.85], ['tuft', 3, 0.35, 0.8]],
-  mountains: [['peak', 11, 0.34, 0.85]],
+  mountains: [['peak', 7, 0.44, 0.85]],
   desert: [['dune', 5, 0.46, 0.75]],
   ice: [['shard', 5, 0.52, 0.75]],
   swamp: [['reed', 7, 0.4, 0.85], ['still', 10, 0.29, 0.88]],
@@ -453,7 +454,7 @@ function draw(ctx) {
       const strips = Array.from({ length: 5 }, (_, i) => { const a = (i * 2.51) + r(); const d = i ? 0.55 : 0.1; return [Math.cos(a) * d * R, Math.sin(a) * d * R, r() * Math.PI]; });
       strips.forEach(([, , a], k) => {
         const [ux, uy] = [Math.cos(a), Math.sin(a)];
-        for (let v = -1; v < 1; v += 0.075) {
+        for (let v = -1; v < 1; v += 0.12) {
           let from = null; let to = null;
           const cut = () => { if (from && Math.hypot(to[0] - from[0], to[1] - from[1]) > R * 0.05) furrows += `M${f(from[0])},${f(from[1])}L${f(to[0])},${f(to[1])}`; from = null; };
           for (let u = -1; u < 1; u += 0.05) {
@@ -551,11 +552,12 @@ function draw(ctx) {
 
   add(grid(ctx));
   const CAPS = "'Alegreya Sans SC', 'Arial Narrow', Arial, Helvetica, sans-serif";
-  add(marks(ctx, { ink: INK, paper: PAPER, here: RED, font: CAPS, halo: PAPER, dot: INK,
+  add(marks(ctx, { ink: INK, paper: PAPER, here: RED, hereHalo: PAPER, hereScale: 1.25, font: CAPS, halo: PAPER, dot: INK,
     name: { weight: '700', size: 0.26, spacing: 0.015, haloWidth: 0.08 },
     label: { weight: '800', size: 0.4, spacing: 0.08, caps: true, haloWidth: 0.13 } }));
-  // the grid is its own drawing here, so only the numbers come from the shared one
-  add(gridAndNumbers(ctx, { opacity: 0, fill: NUMBER, halo: PAPER, font: CAPS, size: 0.22 }));
+  // the grid is its own drawing here, so only the numbers come from the shared one:
+  // big and bold on what is mapped, and quiet on the bare sheet around it
+  add(gridAndNumbers(ctx, { opacity: 0, fill: NUMBER, halo: PAPER, font: CAPS, size: 0.32, weight: 700, haloWidth: 0.09, blank: { opacity: 0.6 } }));
 
   // the paper's stains lie over the ink, darkening the paper and never the black
   defs.push(`<filter id="${id('stain')}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(0.32 / R).toFixed(4)} ${(0.45 / R).toFixed(4)}" numOctaves="5" seed="8"/><feColorMatrix values="0 0 0 0 0.8  0 0 0 0 0.64  0 0 0 0 0.42  1.1 0 0 0 -0.5"/></filter>`
