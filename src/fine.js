@@ -35,7 +35,7 @@ export function curve(points, step, loop = false) {
       d1 * ((p1[k] - p0[k]) / d0 - (p2[k] - p0[k]) / (d0 + d1) + (p2[k] - p1[k]) / d1),
       d1 * ((p2[k] - p1[k]) / d1 - (p3[k] - p1[k]) / (d1 + d2) + (p3[k] - p2[k]) / d2)];
     const [mx, my] = [slope(0), slope(1)];
-    const pieces = Math.max(1, Math.ceil((d1 * d1) / step));
+    const pieces = Math.min(400, Math.max(1, Math.ceil((d1 * d1) / step)));
     for (let j = 0; j < pieces; j += 1) {
       const t = j / pieces; const t2 = t * t; const t3 = t2 * t;
       const mix = (k, [a, b]) => (2 * t3 - 3 * t2 + 1) * p1[k] + (t3 - 2 * t2 + t) * a + (3 * t2 - 2 * t3) * p2[k] + (t3 - t2) * b;
@@ -124,7 +124,7 @@ export function icon(kind, x, y, k, dress, { turn = 0, part = '' } = {}) {
   const wrap = (body, how = '') => `<g transform="translate(${f(x)},${f(y)})${turn ? ` rotate(${f(turn)})` : ''} scale(${k.toFixed(3)})"${how}>${body}</g>`;
   if (part === 'glow') return glow && STONES.has(kind) ? wrap(`<path d="${SHAPE[kind]}" fill="none" stroke="${glow[0]}" stroke-width="${haloWidth + glow[1]}" stroke-linejoin="round" opacity="${glow[2]}"/>`) : '';
   const named = ` data-place="${kind}"`;
-  if (own[kind]) return wrap(own[kind], named);
+  if (Object.hasOwn(own, kind)) return wrap(own[kind], named);
   if (kind === 'waterfall') {
     return wrap(`<circle r="7" fill="${water}" stroke="${halo}" stroke-width="${haloWidth}" paint-order="stroke"/>${paper ? `<circle r="7" fill="none" stroke="${ink}" stroke-width="1.6"/>` : ''}<path d="M-3,-4V2M0,-4V4M3,-4V2" fill="none" stroke="${falls}" stroke-width="1.6" stroke-linecap="round"/>`, named);
   }
@@ -157,6 +157,7 @@ function bridged(ctx, [x, y]) {
 
 /* ---- the lettering ------------------------------------------------------- */
 
+const SIDES = ['left', 'right', 'above', 'below'];
 const wide = (words, face, R) => {
   const text = face.caps ? words.toUpperCase() : words;
   return text.length * R * (face.size * (face.caps ? 0.62 : face.small ? 0.58 : 0.52) + (face.spacing ?? 0));
@@ -211,12 +212,13 @@ function along(ctx, points, words, face, boxes, centred) {
     return [0, 1].map((c) => run.reduce((s, p) => s + p[c], 0) / run.length);
   });
   const many = Math.ceil(need / step); const heading = (i) => Math.atan2(calm[i + 2][1] - calm[i][1], calm[i + 2][0] - calm[i][0]);
+  const wet = centred ? [] : calm.map((q) => inLake(ctx, q));
   let best = null;
   for (let s = 0; s + many < calm.length; s += 3) {
     const run = calm.slice(s, s + many + 1);
     if (run.some(([x, y]) => x < ctx.pad * 0.5 || y < ctx.pad * 0.5 || x > ctx.width - ctx.pad * 0.5 || y > ctx.height - ctx.pad * 0.5)) continue;
     // a river's name keeps to the river, where it runs on under a lake
-    if (!centred && run.filter((q) => inLake(ctx, q)).length > many / 4) continue;
+    if (wet.slice(s, s + many + 1).filter(Boolean).length > many / 4) continue;
     let bend = 0;
     for (let i = s; i + 6 < s + many; i += 1) bend = Math.max(bend, Math.abs(Math.atan2(Math.sin(heading(i + 4) - heading(i)), Math.cos(heading(i + 4) - heading(i)))));
     if (bend > 0.61) continue;
@@ -239,8 +241,8 @@ function along(ctx, points, words, face, boxes, centred) {
  * {settlement, site, water, region, road, track, river, ley}, each {font,
  * size (× R), fill, halo, haloWidth, weight, italic, spacing, caps, small}.
  * On a map that isn't `fine` the places and labels are the style's own, so
- * only routes' and lakes' names are set here. What was placed where is left
- * on ctx.placed, and the names with no room on ctx.unprinted.
+ * only routes' and lakes' names are set here. The routes whose names have no
+ * room are left on ctx.unprinted.
  */
 export function lettering(ctx, { dress, faces }) {
   const R = ctx.R; const out = []; const boxes = [];      // [x0, y0, x1, y1, cost]
@@ -280,7 +282,7 @@ export function lettering(ctx, { dress, faces }) {
     const cost = ({ box }) => boxes.reduce((s, b) => s + (over(box, b) > 1 ? b[4] : 0), 0)
       + (box[0] < 2 || box[1] < 2 || box[2] > ctx.width - 2 || box[3] > ctx.height - 2 ? 20 : 0)
       + (trodden.some(([a, b]) => a > box[0] && a < box[2] && b > box[1] && b < box[3]) ? 1 : 0);
-    let best = all[side];
+    let best = SIDES.includes(side) ? all[side] : null;
     if (!best) { let low = Infinity; for (const spot of Object.values(all)) { const c = cost(spot); if (c < low) { low = c; best = spot; } } }
     boxes.push([...best.box, 10]);
     named.push(lettered(ctx, face, lines, best.x, best.y, best.anchor, attr));
@@ -300,14 +302,14 @@ export function lettering(ctx, { dress, faces }) {
     const xs = points.map((q) => q[0]); const ys = points.map((q) => q[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const size = R * face.size;
-    // inside, at the widest level reach of water that holds it
+    // inside, at the widest level reach of water that holds it, unless it is told which side of the shore
     const reach = (y) => {
       const cuts = points.flatMap((a, i) => { const b = points[(i + 1) % points.length]; return (a[1] > y) !== (b[1] > y) ? [a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])] : []; }).sort((a, b) => a - b);
       let best = [0, 0]; for (let i = 0; i + 1 < cuts.length; i += 2) if (cuts[i + 1] - cuts[i] > best[1] - best[0]) best = [cuts[i], cuts[i + 1]];
       return best;
     };
     const lines = broken(words, face, R); const found = [];
-    for (const text of lines.length > 1 ? [[words], lines] : [lines]) {
+    for (const text of lake.side ? [] : lines.length > 1 ? [[words], lines] : [lines]) {
       const tw = Math.max(...text.map((l) => wide(l, face, R))); const th = size * text.length;
       for (let y = y0 + th / 2; y <= y1 - th / 2; y += R * 0.08) {
         const spans = [y - th * 0.4, y, y + th * 0.4].map(reach); const [a, b] = [Math.max(...spans.map((s) => s[0])), Math.min(...spans.map((s) => s[1]))];

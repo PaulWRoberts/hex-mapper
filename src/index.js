@@ -91,6 +91,8 @@ const ENDS = ['start', 'end', 'both'];
 /** A place's icon alone, as an <svg> `size` pixels across: for a picker or a key. */
 export function placeIcon(kind, { style = 'classic-atlas', size = 24 } = {}) {
   const { dress } = STYLES[style] ?? classicAtlas;
+  if (!PLACES.includes(kind)) kind = 'mark';
+  size = Number(size) || 24;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -16 28 28" width="${size}" height="${size}" aria-hidden="true">${icon(kind, 0, 0, 1, dress, { part: 'glow' })}${icon(kind, 0, 0, 1, dress)}</svg>`;
 }
 

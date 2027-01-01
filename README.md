@@ -74,14 +74,15 @@ They are generic on purpose. Map your own game's terrains onto them.
 
 Left alone, a map is drawn hex by hex: each place in the middle of its hex, and each
 route through the middles. To draw one as a cartographer would, put things where you
-want them and set `detail: 'fine'`, which makes icons smaller, letters names so they
-keep clear of each other, and prints each route's `name` along it.
+want them and set `detail: 'fine'`, which makes icons smaller and letters names so they
+keep clear of each other. A route's `name` prints along it on any map.
 
 A spot in a hex is `[across, down]` from its centre, in hundredths of the hex's size
-(centre to corner). `[0, -50]` is halfway up to the top. It may reach 200 each way.
+(centre to corner). `[0, -50]` is halfway up to the top. It may reach 200 each
+way; only a lake's shore runs as far as the lake does.
 
 - `at` is where a place or label stands. A hex can hold several places.
-- `side` (`left`, `right`, `above`, `below`) fixes which side of its icon a name stands. Without it the map picks.
+- `side` (`left`, `right`, `above`, `below`) fixes which side of its icon, or of its lake, a name stands. Without it the map picks.
 - `quiet: true` keeps a place's name off the map.
 - `bends` are the spots a route runs through, a list for each of its `hexes`. An empty
   list means the centre. A route with bends may lie in one hex.

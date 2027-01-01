@@ -36,7 +36,7 @@ export interface RouteRecord {
   bends?: Offset[][] | null;
   /** The ends that run on off the paper. */
   off?: 'start' | 'end' | 'both';
-  /** Printed along the line, with `detail: 'fine'`. */
+  /** Printed along the line, where there is a run long and straight enough. */
   name?: string;
 }
 export interface PlaceRecord {
@@ -70,7 +70,7 @@ export interface HexMap {
   lakes?: LakeRecord[];
   /** The hex marked "we are here?". */
   here?: string | null;
-  /** 'fine': small icons at their own spots, names that keep out of each other's way, and names along routes. */
+  /** 'fine': small icons at their own spots, and names that keep out of each other's way. */
   detail?: 'fine';
   /** 'bare': plain paper past the map's edge, where terrain is otherwise drawn on. */
   edge?: 'bare';
@@ -127,8 +127,8 @@ export interface DrawnMap {
   /** Where a spot is in the drawing. */
   point(spot: Spot): Point;
   /** What is drawn within `reach` of a point, `d` from it: places first, then labels, routes and lakes. */
-  thingsAt(x: number, y: number, reach: number): { kind: 'place' | 'label' | 'route' | 'lake'; id?: string; d: number }[];
-  /** The ids of the routes too short to print their name along (`detail: 'fine'`). */
+  thingsAt(x: number, y: number, reach?: number): { kind: 'place' | 'label' | 'route' | 'lake'; id?: string; d: number }[];
+  /** The ids of the routes too short to print their name along. */
   unprinted: string[];
 }
 

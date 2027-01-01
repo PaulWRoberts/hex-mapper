@@ -205,6 +205,7 @@ export function brushStroke(grid, stroke, hex, reach = 0) {
 /* ---- drawn by a free hand ------------------------------------------------ */
 
 const MOST_BENDS = 4;
+const FAR = 200;                // how far from its hex's centre a bend may be
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // a spot on the plane where a hex's centre to corner is 1, and back
 const onPlane = (grid, { hex, at }) => { const [x, y] = centre(grid, parseLabel(hex, grid.scheme ?? 'ccrr')); return [x + (at?.[0] ?? 0) / 100, y + (at?.[1] ?? 0) / 100]; };
@@ -246,16 +247,26 @@ export const between = (grid, a, b) => apart(onPlane(grid, a), onPlane(grid, b))
 export function freeRoute(grid, spots, { joins = [], reach = 0.2, clip = 0.25, tolerance = 0.04, most = 60 } = {}) {
   const on = (q) => onGrid(grid, hexAt(grid, ...q));
   let drawn = spots.map((s) => onPlane(grid, s));
+  // as far towards `b` from `a` as `near` holds
+  const cut = (a, b, near) => {
+    let [low, high] = [0, 1]; const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    for (let i = 0; i < 20; i += 1) { const t = (low + high) / 2; if (near(at(t))) low = t; else high = t; }
+    return at(low);
+  };
   const start = drawn.findIndex(on);
   if (start < 0) return null;
-  const end = drawn.findLastIndex(on);
+  let end = drawn.findLastIndex(on);
+  // a quick hand goes over the edge between two spots: one is put where it does
+  if (end < drawn.length - 1) { drawn.splice(end + 1, 0, cut(drawn[end], drawn[end + 1], on)); end += 1; }
+  if (start > 0) { drawn.splice(start, 0, cut(drawn[start], drawn[start - 1], on)); end += 1; }
   const off = [start > 0 && 'start', end < drawn.length - 1 && 'end'].filter(Boolean);
   // the tail past the edge is kept as far as the offsets of the hex it leaves by reach
   const by = (to) => { const [x, y] = centre(grid, hexAt(grid, ...drawn[to])); return (q) => Math.abs(q[0] - x) < 1.9 && Math.abs(q[1] - y) < 1.9; };
   const [nearStart, nearEnd] = [by(start), by(end)];
-  const first = drawn.findLastIndex((q, i) => i < start && !nearStart(q)) + 1;
+  const first = drawn.findLastIndex((q, i) => i < start && !nearStart(q));
   const past = drawn.findIndex((q, i) => i > end && !nearEnd(q));
-  drawn = drawn.slice(first, past < 0 ? undefined : past);
+  drawn = [...(first < 0 ? [] : [cut(drawn[first + 1], drawn[first], nearStart)]), ...drawn.slice(first + 1, past < 0 ? undefined : past),
+    ...(past < 0 ? [] : [cut(drawn[past - 1], drawn[past], nearEnd)])];
   const join = (q) => {
     for (const list of joins) {
       const near = list.map((s) => onPlane(grid, s)).map((p) => [apart(p, q), p]).sort((a, b) => a[0] - b[0])[0];
@@ -287,6 +298,7 @@ export function freeRoute(grid, spots, { joins = [], reach = 0.2, clip = 0.25, t
     run.walk = before ? [...walk, ...run.walk] : [...run.walk, ...walk];
   };
   const [into, out] = [runs.findIndex((r) => r.on), runs.findLastIndex((r) => r.on)];
+  if (into < 0) return null;                   // it only brushed the map's edge
   tail(runs.slice(out + 1), runs[out], false); tail(runs.slice(0, into), runs[into], true);
   runs = runs.slice(into, out + 1);
   const beside = (a, b) => neighbours(grid, a).some(([, h]) => String(h) === String(b));
@@ -308,7 +320,7 @@ export function freeRoute(grid, spots, { joins = [], reach = 0.2, clip = 0.25, t
     const between = hexLine(grid, runs[i - 1].hex, r.hex).slice(0, -1).filter((h) => onGrid(grid, h));
     return [...between.map((hex, j) => { const t = (j + 1) / (between.length + 1); return { hex, walk: [{ q: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }] }; }), r];
   });
-  runs = runs.slice(0, most);
+  if (runs.length > most) { runs = runs.slice(0, most); if (off.at(-1) === 'end') off.pop(); }
   const bends = runs.map(({ hex, walk }, i) => {
     let kept = walk.filter((w) => w.corner).map((w) => w.q);
     const ends = [i === 0 && walk[0].q, i === runs.length - 1 && walk.at(-1).q];
@@ -319,7 +331,7 @@ export function freeRoute(grid, spots, { joins = [], reach = 0.2, clip = 0.25, t
       const least = kept.map((q, j) => [j && kept[j + 1] ? offLine(q, kept[j - 1], kept[j + 1]) : Infinity, j]).sort((a, b) => a[0] - b[0])[0][1];
       kept.splice(least, 1);
     }
-    return kept.map((q) => inHex(grid, hex, q));
+    return kept.map((q) => inHex(grid, hex, q).map((v) => Math.max(-FAR, Math.min(FAR, v))));
   });
   return { hexes: runs.map(({ hex }) => label(hex, grid.scheme ?? 'ccrr')), bends, ...(off.length ? { off: off.length === 2 ? 'both' : off[0] } : {}) };
 }
@@ -382,7 +394,8 @@ export function replaced(shapes, kind, hex) {
 
 /** Whether marking `shape` would change nothing: `old` says the same. */
 export function sameMark(old, shape) {
-  return ['kind', 'hex', 'look', 'what', 'name', 'text', 'at', 'side', 'quiet', 'detail', 'edge'].every((k) => String(old?.[k] || '') === String(shape[k] || ''));
+  return ['kind', 'hex', 'look', 'what', 'name', 'text', 'at', 'side', 'quiet', 'detail', 'edge', 'hexes', 'bends', 'off', 'points']
+    .every((k) => JSON.stringify(old?.[k] || '') === JSON.stringify(shape[k] || ''));
 }
 
 /** Plain words for each look, route and place, for a toolbar. */

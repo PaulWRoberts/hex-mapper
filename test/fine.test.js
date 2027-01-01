@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { harbour } from '../examples/harbour.mjs';
 import { island } from '../examples/island.mjs';
-import { between, freeLake, freeRoute, moved, placeAt, records, roundLake } from '../src/editing.js';
+import { between, freeLake, freeRoute, moved, placeAt, records, roundLake, sameMark } from '../src/editing.js';
 import { drawHexMap, PLACES, placeIcon, STYLES } from '../src/index.js';
 
 const styles = Object.keys(STYLES);
@@ -110,4 +110,33 @@ test('shapes carry it all to the drawing, the setup with them', () => {
   assert.equal(out.detail, 'fine');
   assert.equal(out.lakes[0].name, 'Mere');
   assert.equal(out.routes[0].name, 'X');
+});
+
+test('a line that leaves the map in one quick move, brushes it or runs too long is still a good one', () => {
+  const fast = freeRoute(grid, [{ hex: '0101', at: [0, 0] }, { hex: '0101', at: [-900, 0] }]);
+  assert.equal(fast.off, 'end');
+  assert.ok(fast.bends.flat().every((b) => b.every((v) => Math.abs(v) <= 200)));
+  assert.equal(freeRoute(grid, [[-20, -88], [0, -86], [20, -88]].map((at) => ({ hex: '0101', at }))), null);
+  const out = freeRoute(grid, [[0, 0], [0, -600], [300, -600], [300, 0]].map((at) => ({ hex: '0101', at })));
+  assert.ok(out.bends.flat().every((b) => b.every((v) => Math.abs(v) <= 200)));
+  const long = freeRoute({ ...grid, cols: 70, rows: 3 }, [{ hex: '0101', at: [0, 0] }, { hex: '7001', at: [190, 0] }]);
+  assert.equal(long.hexes.length, 60);
+  assert.equal(long.off, undefined);
+});
+
+test('a reshaped lake or line is another mark, and the same one is not', () => {
+  const lake = { kind: 'lake', ...roundLake('0303') };
+  assert.ok(sameMark(lake, { ...lake, points: lake.points.map((p) => [...p]) }));
+  assert.ok(!sameMark(lake, { ...lake, ...roundLake('0303', 60) }));
+});
+
+test('an icon for an unknown kind is a mark, and a strange side is no side', () => {
+  for (const kind of ['"><script>', 'constructor']) assert.equal(placeIcon(kind), placeIcon('mark'));
+  const map = { grid, detail: 'fine', places: [{ id: 'a', hex: '0303', kind: 'inn', name: 'The Bell', side: 'constructor' }] };
+  assert.ok(drawHexMap(map).svg.includes('The Bell'));
+});
+
+test('a lake told a side has its name there, though it would fit inside', () => {
+  const at = (side) => Number(drawHexMap({ grid, detail: 'fine', lakes: [{ id: 'l', ...roundLake('0303', 180, 100), name: 'Mere', side }] }).svg.match(/<text x="([\d.]+)"[^>]*data-lake-name/)[1]);
+  assert.ok(at('left') < at(undefined) && at(undefined) < at('right'));
 });
