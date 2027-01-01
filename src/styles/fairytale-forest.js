@@ -13,7 +13,7 @@ import { label as labelOf, neighbours } from '../grid.js';
 import { lakePath } from '../fine.js';
 import { closed, loops, resample, smooth } from '../outline.js';
 import { field, rng } from '../random.js';
-import { cull, gridAndNumbers, marks, network, spots } from './common.js';
+import { added, cull, gridAndNumbers, marks, network, spots } from './common.js';
 
 const INK = '#0d0a05';
 const PAPER = '#ecdba8';
@@ -294,7 +294,7 @@ function fields(ctx, farms) {
 }
 
 // fine detail: the icons' colours and the lettering (../fine.js)
-const DRESS = { k: 0.023, ink: INK, halo: '#fffbe9', stone: '#8d8878', glow: ['#ffe34d', 7, 0.9], water: TEAL, falls: '#e6fbff', cross: '#c2231b' };
+const DRESS = { k: 0.023, ink: INK, halo: '#fffbe9', water: TEAL, falls: '#e6fbff', cross: '#c2231b' };
 const FELL = "'IM Fell English', Georgia, serif";
 const CARVED = "'IM Fell English SC', 'IM Fell English', Georgia, serif";
 const FACES = {
@@ -305,7 +305,7 @@ const FACES = {
   road: { font: FELL, italic: true, size: 0.21, fill: '#5b2413', halo: '#f3e3b5', haloWidth: 0.05 },
   track: { font: FELL, italic: true, size: 0.21, fill: '#5b2413', halo: '#f3e3b5', haloWidth: 0.05 },
   river: { font: FELL, italic: true, size: 0.21, fill: '#a9f1ff', halo: '#053c44', haloWidth: 0.06 },
-  ley: { font: CARVED, small: true, size: 0.34, spacing: 0.08, fill: '#a04f93' },
+  other: { font: CARVED, small: true, size: 0.34, spacing: 0.08 },
 };
 
 /* ---- the map ------------------------------------------------------------- */
@@ -474,7 +474,7 @@ ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
   const lakes = cull(ctx, ctx.all.filter((c) => c.look === 'water')).map(({ loop }) => smooth(resample(loop, R * 0.33).map(nudge), 3));
   const lake = lakes.length ? closed(lakes) : '';
   const pools = lakePath(ctx);       // the lakes drawn by hand
-  add(network(ctx, 'ley', { amp: 0, wiggles: 1, layers: [{ stroke: '#a04f93', width: 0.045, opacity: 0.55 }] }));
+  add(added(ctx));
   const damp = network(ctx, 'river', { amp: 0.5, wiggles: 1.1, layers: [{ stroke: '#2b3208', width: 0.3 }] }) + (lake && `<path d="${lake}" fill="none" stroke="#2b3208" stroke-width="${f(R * 0.3)}"/>`)
     + (pools && `<path d="${pools}" fill="none" stroke="#2b3208" stroke-width="${f(R * 0.3)}"/>`);
   if (damp) add(`<g filter="${use('glow')}" opacity=".42">${damp}</g>`);

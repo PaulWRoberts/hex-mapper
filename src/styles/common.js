@@ -50,6 +50,10 @@ export function network(ctx, kind, { amp, wiggles, layers }) {
     found.map(({ points }) => `<path d="${open(points)}"/>`).join('')}</g>`).join('');
 }
 
+/** The lines of the caller's own kinds, straight from bend to bend. */
+export const added = (ctx) => [...ctx.added.routes].map(([kind, { colour, width, opacity, dash }]) =>
+  network(ctx, kind, { amp: 0, wiggles: 1, layers: [{ stroke: colour, width, opacity, dash }] })).join('');
+
 const INK = '#1a140c';
 
 /** A place's mark at (x, y), `s` across, in `ink` on `paper`. */
@@ -90,8 +94,9 @@ export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', her
     if (!ctx.inWindow.has(p.hex)) continue;
     const [x, y] = standing(ctx, p);
     const r = rng(`${ctx.seed}:${p.id ?? p.hex}`);
+    const added = ctx.added.places.get(p.kind);
     const mx = mark ? x : x + (r() - 0.5) * R * 0.3; const my = mark ? y : y + (r() - 0.5) * R * 0.2;
-    out.push(SHARED.includes(p.kind) ? icon(p.kind, mx, my, R * 0.03, fine.dress, { part: 'glow' }) + icon(p.kind, mx, my, R * 0.03, fine.dress) : mark ? mark(p.kind, mx, my, p.hex) : placeMark(p.kind, mx, my, R * 0.62, { ink, paper, dot }));
+    out.push(SHARED.includes(p.kind) || added ? icon(p.kind, mx, my, R * 0.03, fine.dress, { part: 'glow', added }) + icon(p.kind, mx, my, R * 0.03, fine.dress, { added }) : mark ? mark(p.kind, mx, my, p.hex) : placeMark(p.kind, mx, my, R * 0.62, { ink, paper, dot }));
     if (p.name && !p.quiet) out.push(text(ctx, ...nameAt(mx, my), p.name, { font, size: 0.24, fill: ink, halo, haloWidth: 0.07, ...faceOf(name, p), ...own(ctx, 'place') }, 'data-place-name=""'));
   }
   for (const l of ctx.fine ? [] : ctx.labels) {

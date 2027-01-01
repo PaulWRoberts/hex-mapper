@@ -13,7 +13,7 @@ import { corners as unitCorners, label as labelOf, neighbours as around } from '
 import { inLake, lakePath, shores } from '../fine.js';
 import { closed, loops, open, smooth } from '../outline.js';
 import { field, rng } from '../random.js';
-import { gridAndNumbers, lines, marks, network } from './common.js';
+import { added, gridAndNumbers, lines, marks, network } from './common.js';
 
 const PAPER = '#fbfaf4';
 const INK = '#14130f';
@@ -169,7 +169,7 @@ const FACES = {
   road: { font: SERIF, weight: 600, italic: true, size: 0.21, fill: INK, ...PALE },
   track: { font: SERIF, weight: 600, italic: true, size: 0.21, fill: INK, ...PALE },
   river: { font: SERIF, weight: 600, italic: true, size: 0.21, fill: '#174f86', ...PALE },
-  ley: { font: SERIF, weight: 700, size: 0.34, spacing: 0.08, caps: true, fill: '#7a3b86' },
+  other: { font: SERIF, weight: 700, size: 0.34, spacing: 0.08, caps: true },
 };
 
 /* ---- the map ---------------------------------------------------------- */
@@ -300,7 +300,7 @@ function draw(ctx) {
     c.forEach((a, i) => { const b = c[(i + 1) % 6]; web.set(`${Math.round(a[0] + b[0])},${Math.round(a[1] + b[1])}`, [a, b]); });
   }
   add(`<path d="${[...web.values()].map((l) => open(l)).join('')}" fill="none" stroke="#1f1d10" stroke-width="${f(R * 0.06)}" stroke-linecap="round" opacity=".62" data-grid=""/>`);
-  add(network(ctx, 'ley', { amp: 0, wiggles: 1, layers: [{ stroke: '#7a3b86', width: 0.045, opacity: 0.55 }] }));
+  add(added(ctx));
   add(network(ctx, 'track', { amp: 0.1, wiggles: 0.8, layers: [{ stroke: INK, width: 0.095, dash: [0.001, 0.19] }] }));
   add(network(ctx, 'road', { amp: 0.1, wiggles: 0.7, layers: [{ stroke: INK, width: 0.12 }] }));
   add('</g>');

@@ -13,7 +13,7 @@ import { hexAt, label as labelOf, neighbours } from '../grid.js';
 import { chance, lattice, plain } from '../lattice.js';
 import { closed, open } from '../outline.js';
 import { field, hash, rng } from '../random.js';
-import { gridAndNumbers, lines, marks, network } from './common.js';
+import { added, gridAndNumbers, lines, marks, network } from './common.js';
 
 const INK = '#17150f';
 const HALO = '#f8f3df';
@@ -102,7 +102,7 @@ const MARK = {
 };
 
 // fine detail: the icons' colours and the lettering (../fine.js); settlements stay circles
-const DRESS = { k: 0.022, ink: '#111', halo: HALO, glow: ['#f6dc7a', 6, 0.7], water: '#5f9fb8', falls: '#fff', cross: '#111',
+const DRESS = { k: 0.022, ink: '#111', halo: HALO, water: '#5f9fb8', falls: '#fff', cross: '#111',
   own: {
     city: '<circle r="8.500" fill="#fffaf0" stroke="#111" stroke-width="2.600"/><circle r="4" fill="#111"/>',
     town: '<circle r="7.500" fill="#fffaf0" stroke="#111" stroke-width="2.600"/>', village: '<circle r="6" fill="#fffaf0" stroke="#111" stroke-width="2.200"/>',
@@ -113,7 +113,7 @@ const FACES = {
   water: { ...LIGHT, weight: 600, italic: true, size: 0.28, fill: '#245a75', haloWidth: 0.08 },
   settlement: { ...LIGHT, weight: 600, size: 0.26, fill: INK, haloWidth: 0.08 }, site: { ...LIGHT, weight: 500, size: 0.24, fill: INK, haloWidth: 0.08 },
   road: { ...LIGHT, weight: 500, italic: true, size: 0.21, fill: '#7d1f1a', haloWidth: 0.07 }, track: { ...LIGHT, weight: 500, italic: true, size: 0.21, fill: '#7d1f1a', haloWidth: 0.07 },
-  river: { ...LIGHT, weight: 500, italic: true, size: 0.21, fill: '#245a75', haloWidth: 0.07 }, ley: { font: FACE, weight: 600, size: 0.34, spacing: 0.08, fill: '#8a4a86' },
+  river: { ...LIGHT, weight: 500, italic: true, size: 0.21, fill: '#245a75', haloWidth: 0.07 }, other: { font: FACE, weight: 600, size: 0.34, spacing: 0.08 },
 };
 
 /* ---- what lies under a map whatever is painted on it ---------------------- */
@@ -434,7 +434,7 @@ function draw(ctx) {
   }
   if (floors) add(`<g filter="${use('soft')}" fill="#eadfb4">${floors}</g>${town}`);
   add(caps);
-  add(network(ctx, 'ley', { amp: 0, wiggles: 1, layers: [{ stroke: '#8a4a86', width: 0.045, opacity: 0.55 }] }));
+  add(added(ctx));
   // a river shows where it runs through a wood
   if (river && wood) { defs.push(`<mask id="${id('dry')}" ${whole}><rect width="${W}" height="${H}" fill="#fff"/>${sea ? `<path fill-rule="evenodd" d="${area(sea, -0.02)}" fill="#000"/>` : ''}</mask>`); add(`<g mask="${use('dry')}">${river}</g>`); }
 

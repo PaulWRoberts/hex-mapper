@@ -12,7 +12,7 @@ import { inLake, lakePath, standing as standsAt } from '../fine.js';
 import { label as labelOf, neighbours as around } from '../grid.js';
 import { closed, inset, resample, smooth } from '../outline.js';
 import { field, hash, rng } from '../random.js';
-import { cull, gridAndNumbers, lines, marks, network } from './common.js';
+import { added, cull, gridAndNumbers, lines, marks, network } from './common.js';
 
 // the same parchment as the dungeon-mapper's style of this name: a tan sheet,
 // what is mapped pale on it, and water between the two
@@ -373,7 +373,7 @@ const FACES = {
   region: { ...PLAIN, weight: 800, size: 0.4, spacing: 0.08, caps: true, haloWidth: 0.13 }, water: { ...PLAIN, weight: 700, italic: true, size: 0.28 },
   settlement: { ...PLAIN, weight: 800, size: 0.26, spacing: 0.015 }, site: { ...PLAIN, weight: 700, size: 0.24, spacing: 0.015 },
   road: { ...PLAIN, weight: 500, italic: true, size: 0.21 }, track: { ...PLAIN, weight: 500, italic: true, size: 0.21 },
-  river: { ...PLAIN, weight: 500, italic: true, size: 0.21 }, ley: { ...PLAIN, weight: 700, size: 0.34, spacing: 0.08, fill: '#7a2f5e', halo: '' },
+  river: { ...PLAIN, weight: 500, italic: true, size: 0.21 }, other: { ...PLAIN, weight: 700, size: 0.34, spacing: 0.08, halo: '' },
 };
 
 function draw(ctx) {
@@ -560,7 +560,7 @@ function draw(ctx) {
   if (pools) add(`<path d="${pools}" fill="${WATER}" stroke="${INK}" stroke-width="${f(R * 0.055)}" stroke-linejoin="round" data-lake=""/>`);
   add(ground.map(([, s]) => s).join('') + standing.map(([, s]) => s).join(''));
 
-  add(network(ctx, 'ley', { amp: 0, wiggles: 1, layers: [{ stroke: '#7a2f5e', width: 0.045, opacity: 0.55, dash: [0.3, 0.08] }] }));
+  add(added(ctx));
   // roads: two thin edges with bare ground between; tracks a line of dashes
   add(network(ctx, 'track', { amp: 0.24, wiggles: 1.1, layers: [{ stroke: PAPER, width: 0.13 }, { stroke: INK, width: 0.035, dash: [0.12, 0.09] }] }));
   add(network(ctx, 'road', { amp: 0.2, wiggles: 0.9, layers: [{ stroke: PAPER, width: 0.2 }, { stroke: INK, width: 0.15, dash: [0.9, 0.09, 0.5, 0.07] }, { stroke: PAPER, width: 0.1 }] }));

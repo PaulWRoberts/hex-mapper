@@ -104,25 +104,23 @@ const SHAPE = {
   ruin: 'M-9,6V-6H-6V-3H-4V-8L-1,-5V2H2V-2L5,0V3H9V6Z',
   lair: 'M-9,6Q-9,-8 0,-8Q9,-8 9,6H4.5Q4.5,-2 0,-2Q-4.5,-2 -4.5,6Z',
   stronghold: 'M-9,6V-9H-6.5V-7H-5V-9H-2.5V-2H2.5V-9H5V-7H6.5V-9H9V6H2.5V2.5H-2.5V6Z',
-  standing_stone: 'M-3.5,6L-3,-6L.5,-10L3,-7L4,6Z',
-  stone_circle: 'M-10,6V0L-8.5,-2L-6.5,0V6ZM-4,6V-5H-5V-8H5V-5H4V6H1.5V-5H-1.5V6ZM6.5,6V0L8.5,-2L10,0V6Z',
 };
 /** The places every style draws from the shapes here, at any scale. */
-export const SHARED = ['city', 'hamlet', 'inn', 'standing_stone', 'stone_circle', 'waterfall', 'bridge'];
-const STONES = new Set(['standing_stone', 'stone_circle']);
+export const SHARED = ['city', 'hamlet', 'inn', 'waterfall', 'bridge'];
 const SETTLED = new Set(['city', 'town', 'village', 'hamlet', 'inn']);
 const KEEPS = new Set(['stronghold', 'ruin']);
 
 /**
  * A place's icon, its middle at (x, y) and `k` pixels to a unit. `dress`:
- * {ink, halo, haloWidth, paper (drawn in outline on this), stone, glow:
- * [colour, width, opacity], water, falls, cross, own: {kind: markup}}.
- * `part` 'glow' is the light under it alone, drawn before every icon.
+ * {ink, halo, haloWidth, paper (drawn in outline on this), water, falls,
+ * cross, own: {kind: markup}}. `added` is what the caller says of a kind of
+ * its own (extend.js). `part` 'glow' is the light under one of those alone,
+ * drawn before every icon.
  */
-export function icon(kind, x, y, k, dress, { turn = 0, part = '' } = {}) {
-  const { ink, halo, haloWidth = 3.6, paper = '', stone = '', glow = null, water, falls, cross, own = {} } = dress;
+export function icon(kind, x, y, k, dress, { turn = 0, part = '', added = null } = {}) {
+  const { ink, halo, haloWidth = 3.6, paper = '', water, falls, cross, own = {} } = dress;
   const wrap = (body, how = '') => `<g transform="translate(${f(x)},${f(y)})${turn ? ` rotate(${f(turn)})` : ''} scale(${k.toFixed(3)})"${how}>${body}</g>`;
-  if (part === 'glow') return glow && STONES.has(kind) ? wrap(`<path d="${SHAPE[kind]}" fill="none" stroke="${glow[0]}" stroke-width="${haloWidth + glow[1]}" stroke-linejoin="round" opacity="${glow[2]}"/>`) : '';
+  if (part === 'glow') return added?.glow ? wrap(`<path d="${added.path}" fill="none" stroke="${added.glow.colour}" stroke-width="${haloWidth + added.glow.width}" stroke-linejoin="round" opacity="${added.glow.opacity}"/>`) : '';
   const named = ` data-place="${kind}"`;
   if (Object.hasOwn(own, kind)) return wrap(own[kind], named);
   if (kind === 'waterfall') {
@@ -132,11 +130,12 @@ export function icon(kind, x, y, k, dress, { turn = 0, part = '' } = {}) {
     const rails = 'M-10,-5L-7,-3H7L10,-5M-10,5L-7,3H7L10,5';
     return wrap(`<path d="${rails}" fill="none" stroke="${halo}" stroke-width="4" stroke-linejoin="round"/><path d="M-8,-2.5H8V2.5H-8Z" fill="${ink}"/><path d="${rails}" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>`, named);
   }
-  if (!SHAPE[kind]) return wrap(`<path d="M-6,-6L6,6M6,-6L-6,6" stroke="${halo}" stroke-width="${3.4 + haloWidth}" stroke-linecap="round"/><path d="M-6,-6L6,6M6,-6L-6,6" stroke="${cross}" stroke-width="3.5" stroke-linecap="round"/>`, named);
-  const line = (fill, stroke, w) => `<path d="${SHAPE[kind]}" fill="${fill}" stroke="${stroke}" stroke-width="${w}" stroke-linejoin="round" paint-order="stroke"/>`;
-  const light = line(halo, halo, haloWidth + (paper || stone ? 1.4 : 0));
-  if (STONES.has(kind) && stone) return wrap(light + line(stone, ink, 2.4), named);
-  return wrap(paper && kind !== 'standing_stone' ? light + line(paper, ink, 2.8) : line(ink, halo, haloWidth), named);
+  const shape = added?.path ?? SHAPE[kind];
+  if (!shape) return wrap(`<path d="M-6,-6L6,6M6,-6L-6,6" stroke="${halo}" stroke-width="${3.4 + haloWidth}" stroke-linecap="round"/><path d="M-6,-6L6,6M6,-6L-6,6" stroke="${cross}" stroke-width="3.5" stroke-linecap="round"/>`, named);
+  const line = (fill, stroke, w) => `<path d="${shape}" fill="${fill}" stroke="${stroke}" stroke-width="${w}" stroke-linejoin="round" paint-order="stroke"/>`;
+  const light = line(halo, halo, haloWidth + (paper || added?.fill ? 1.4 : 0));
+  if (added?.fill) return wrap(light + line(added.fill, ink, 2.4), named);
+  return wrap(paper && !added?.solid ? light + line(paper, ink, 2.8) : line(ink, halo, haloWidth), named);
 }
 
 /** How a bridge lies and where: on the road within reach of it, else across
@@ -238,7 +237,7 @@ function along(ctx, points, words, face, boxes, centred) {
 /**
  * The lettering and icons of a map, with lines and lakes named. `dress` is
  * the icons' (see `icon`) with `k` (× R) their scale; `faces` the lettering:
- * {settlement, site, water, region, road, track, river, ley}, each {font,
+ * {settlement, site, water, region, road, track, river, other (a caller's own line)}, each {font,
  * size (× R), fill, halo, haloWidth, weight, italic, spacing, caps, small}.
  * On a map that isn't `fine` the places and labels are the style's own, so
  * only routes' and lakes' names are set here. The routes whose names have no
@@ -273,7 +272,7 @@ export function lettering(ctx, { dress, faces }) {
     return { face, words, x, y: y + h * 0.3 };
   }) : [];
 
-  const trodden = ctx.fine ? ctx.lineOf.filter(({ route }) => route.kind !== 'ley').flatMap(({ points }) => points.filter((_, i) => i % 2 === 0)) : [];
+  const trodden = ctx.fine ? ctx.lineOf.filter(({ route }) => !ctx.added.routes.get(route.kind)?.overlay).flatMap(({ points }) => points.filter((_, i) => i % 2 === 0)) : [];
   const named = [];
   const place = (words, face, x, y, [w, up, down], side, attr) => {
     const lines = broken(words, face, R); const size = R * face.size;
@@ -291,7 +290,7 @@ export function lettering(ctx, { dress, faces }) {
   const order = stood.filter(({ p }) => String(p.name ?? '').trim() && !p.quiet)
     .sort((a, b) => rank(a.p) - rank(b.p) || a.at[1] - b.at[1] || (String(a.p.id) < String(b.p.id) ? -1 : 1));
   const nameOf = ({ p, at: [x, y] }) => {
-    const half = (p.kind === 'standing_stone' ? 5 : p.kind === 'hamlet' ? 6.5 : 10) * k;
+    const half = (ctx.added.places.get(p.kind)?.half ?? (p.kind === 'hamlet' ? 6.5 : 10)) * k;
     place(String(p.name).trim(), font('place', p.kind === 'waterfall' ? faces.water : SETTLED.has(p.kind) ? faces.settlement : faces.site),
       x, y, [half, 9 * k, 7 * k], p.side, 'data-place-name=""');
   };
@@ -336,14 +335,16 @@ export function lettering(ctx, { dress, faces }) {
   for (const s of order) if (!s.p.side) nameOf(s);
 
   ways.forEach(({ route, points }, i) => {
-    const ley = route.kind === 'ley'; const face = font('place', faces[route.kind]); const words = String(route.name).trim();
-    const run = along(ctx, points, words, face, boxes, ley);
+    // a line that lies over the map rather than on the ground carries its name on it
+    const own = ctx.added.routes.get(route.kind); const laid = Boolean(own?.overlay);
+    const face = font('place', own ? { ...faces.other, fill: own.colour } : faces[route.kind]); const words = String(route.name).trim();
+    const run = along(ctx, points, words, face, boxes, laid);
     if (!run) { ctx.unprinted.push(route.id ?? ''); return; }
     const id = `${ctx.uid}-way${i}`;
     for (const [x, y] of run) boxes.push([x - R * 0.06, y - R * 0.2, x + R * 0.06, y, 4]);
-    out.push(`<path id="${id}" d="M${run.map(([x, y]) => `${f(x)},${f(y)}`).join('L')}" fill="none"/><text text-anchor="middle" ${style(ctx, face, R)}${ley ? ' opacity=".8"' : ''} data-way-name=""><textPath href="#${id}" startOffset="50%">${say(ctx, face, words)}</textPath></text>`);
+    out.push(`<path id="${id}" d="M${run.map(([x, y]) => `${f(x)},${f(y)}`).join('L')}" fill="none"/><text text-anchor="middle" ${style(ctx, face, R)}${laid ? ' opacity=".8"' : ''} data-way-name=""><textPath href="#${id}" startOffset="50%">${say(ctx, face, words)}</textPath></text>`);
   });
-  const mark = ({ p, at: [x, y], turn }, part = '') => icon(p.kind, x, y, p.kind === 'village' ? k * 0.9 : k, dress, { turn, part });
+  const mark = ({ p, at: [x, y], turn }, part = '') => icon(p.kind, x, y, p.kind === 'village' ? k * 0.9 : k, dress, { turn, part, added: ctx.added.places.get(p.kind) });
   out.push(stood.map((s) => mark(s, 'glow')).join(''));
   out.push(stood.filter(({ p }) => p.kind === 'bridge').map((s) => mark(s)).join(''));
   out.push(stood.filter(({ p }) => p.kind !== 'bridge').sort((a, b) => a.at[1] - b.at[1]).map((s) => mark(s)).join(''));

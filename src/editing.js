@@ -406,9 +406,9 @@ export const LOOK_NAMES = {
   craggy_forest: 'Rocky woods', hilly_forest: 'Wooded hills', jungle: 'Jungle', hills: 'Hills', broken: 'Broken lands',
   mountains: 'Mountains', volcano: 'Volcano', desert: 'Desert', ice: 'Ice', swamp: 'Swamp', bog: 'Bog', water: 'Water', city: 'City',
 };
-export const ROUTE_NAMES = { river: 'River', road: 'Road', track: 'Track', ley: 'Ley line' };
+export const ROUTE_NAMES = { river: 'River', road: 'Road', track: 'Track' };
 export const PLACE_NAMES = { city: 'City', town: 'Town', village: 'Village', hamlet: 'Hamlet', inn: 'Inn', stronghold: 'Stronghold', ruin: 'Ruin',
-  lair: 'Lair', standing_stone: 'Standing stone', stone_circle: 'Stone circle', bridge: 'Bridge', waterfall: 'Waterfall', mark: 'Mark' };
+  lair: 'Lair', bridge: 'Bridge', waterfall: 'Waterfall', mark: 'Mark' };
 /** The same, in the groups a picker shows them in. */
 export const PLACE_GROUPS = [['Settlements', ['city', 'town', 'village', 'hamlet', 'inn']],
-  ['Sites', ['stronghold', 'ruin', 'lair', 'standing_stone', 'stone_circle']], ['On the way', ['bridge', 'waterfall']], ['Other', ['mark']]];
+  ['Sites', ['stronghold', 'ruin', 'lair']], ['On the way', ['bridge', 'waterfall']], ['Other', ['mark']]];

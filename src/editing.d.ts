@@ -5,8 +5,8 @@ import type { HexMap, Look, Offset, PlaceKind, RouteKind, Side, Spot } from './i
 /** The marks of a map being edited, oldest first. */
 export type Shape =
   | { id: string; kind: 'hex'; hex: string; look: Look }
-  | { id: string; kind: 'route'; what: RouteKind; hexes: string[]; bends?: Offset[][]; off?: 'start' | 'end' | 'both'; name?: string }
-  | { id: string; kind: 'place'; hex: string; what: PlaceKind; name?: string; at?: Offset; side?: Side; quiet?: boolean }
+  | { id: string; kind: 'route'; what: RouteKind | (string & {}); hexes: string[]; bends?: Offset[][]; off?: 'start' | 'end' | 'both'; name?: string }
+  | { id: string; kind: 'place'; hex: string; what: PlaceKind | (string & {}); name?: string; at?: Offset; side?: Side; quiet?: boolean }
   | { id: string; kind: 'hex_label'; hex: string; text: string; at?: Offset; what?: 'water' }
   | { id: string; kind: 'lake'; hex: string; points: Offset[]; name?: string; side?: Side }
   | { id: string; kind: 'here'; hex: string }
@@ -14,7 +14,7 @@ export type Shape =
   | { id: string; kind: 'setup'; detail?: 'fine'; edge?: 'bare' };
 
 /** A route being laid: its hexes so far. */
-export interface Laying { what: RouteKind; hexes: string[]; bends?: Offset[][]; off?: 'start' | 'end' | 'both' }
+export interface Laying { what: RouteKind | (string & {}); hexes: string[]; bends?: Offset[][]; off?: 'start' | 'end' | 'both' }
 /** A brush's drag: the hex it is on, and every hex it has covered. */
 export interface Stroke { at: string; hexes: string[] }
 

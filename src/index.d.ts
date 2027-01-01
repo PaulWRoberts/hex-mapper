@@ -8,9 +8,9 @@ export type Look =
   | 'clear' | 'grass' | 'fields' | 'forest' | 'dense_forest' | 'open_forest' | 'pine_forest' | 'thorny_forest'
   | 'fungal_forest' | 'boggy_forest' | 'craggy_forest' | 'hilly_forest' | 'jungle' | 'hills' | 'broken'
   | 'mountains' | 'volcano' | 'desert' | 'ice' | 'swamp' | 'bog' | 'water' | 'city';
-export type RouteKind = 'river' | 'road' | 'track' | 'ley';
+export type RouteKind = 'river' | 'road' | 'track';
 export type PlaceKind =
-  | 'city' | 'town' | 'village' | 'hamlet' | 'inn' | 'stronghold' | 'ruin' | 'lair' | 'standing_stone' | 'stone_circle'
+  | 'city' | 'town' | 'village' | 'hamlet' | 'inn' | 'stronghold' | 'ruin' | 'lair'
   | 'bridge' | 'waterfall' | 'mark';
 export type StyleId = 'classic-atlas' | 'fairytale-forest' | 'pen-and-ink' | 'modern-setting';
 export type FontKind = 'place' | 'label' | 'number';
@@ -28,7 +28,8 @@ export interface HexRecord { hex: string; look: Look }
 export interface RouteRecord {
   /** Seeds the line's bends; the hexes do when it is left out. */
   id?: string;
-  kind: RouteKind;
+  /** A standard kind, or one of `extend`'s. */
+  kind: RouteKind | (string & {});
   /** Two hexes or more, each next to the one before. */
   hexes: string[];
   /** The spots the line runs through in each hex, in the order of `hexes`; through its centre where there are none.
@@ -40,7 +41,7 @@ export interface RouteRecord {
   name?: string;
 }
 export interface PlaceRecord {
-  id?: string; hex: string; kind: PlaceKind; name?: string;
+  id?: string; hex: string; kind: PlaceKind | (string & {}); name?: string;
   /** Where in the hex it stands. With `detail: 'fine'` a hex may have several places. */
   at?: Offset;
   side?: Side;
@@ -87,7 +88,40 @@ export interface Texture {
 }
 export type TextureKind = 'paper' | 'wood';
 
+/** A kind of place of your own. */
+export interface AddedPlace {
+  /** SVG path data, in a box about -10 to 10 each way with its foot at 6. */
+  path: string;
+  /** Filled even in a style that draws its icons in outline. */
+  solid?: boolean;
+  /** Half its width, for its name to stand clear of. Default 10. */
+  half?: number;
+  /** Its colour, in place of the style's ink. */
+  fill?: string;
+  /** A light round it. */
+  glow?: { colour: string; width?: number; opacity?: number };
+  /** What is different in a style. */
+  styles?: Partial<Record<StyleId, Partial<Omit<AddedPlace, 'styles'>>>>;
+}
+/** A kind of line of your own. */
+export interface AddedRoute {
+  colour: string;
+  /** Times a hex's size (centre to corner). Default 0.06. */
+  width?: number;
+  opacity?: number;
+  /** Dash and gap lengths, times a hex's size. */
+  dash?: number[];
+  /** It lies over the map rather than on the ground, as a border does: its name stands on it, and other names may cross it. */
+  overlay?: boolean;
+  /** What is different in a style. */
+  styles?: Partial<Record<StyleId, Partial<Omit<AddedRoute, 'styles'>>>>;
+}
+/** Kinds of your own, by the `kind` records give them. */
+export interface Extend { places?: Record<string, AddedPlace>; routes?: Record<string, AddedRoute> }
+
 export interface DrawOptions {
+  /** Kinds of place and line beyond the standard ones. */
+  extend?: Extend;
   /** Default 'classic-atlas', which also draws any id it doesn't know. */
   style?: StyleId;
   /** A hex's centre to corner, in pixels. Default 40. */
@@ -144,7 +178,7 @@ export const STYLES: Record<StyleId, { readonly id: StyleId; readonly name: stri
 export function drawHexMap(map: HexMap, options?: DrawOptions): DrawnMap;
 
 /** A place's icon on its own, as an SVG element, for a key or a picker. */
-export function placeIcon(kind: PlaceKind, options?: { style?: StyleId; size?: number }): string;
+export function placeIcon(kind: PlaceKind | (string & {}), options?: { style?: StyleId; size?: number; extend?: Extend }): string;
 
 /** The line through `centres`: smooth through each, meandering by up to
  *  `amp` between them. */

@@ -56,8 +56,8 @@ that doesn't parse, are left out.
 |---|---|
 | `grid` | `orientation` (`flat` or `pointy`), `shifted` (`even` or `odd`: the columns, or rows on a pointy grid, that sit half a hex further along), `cols`, `rows`, `first` (the first number, default 1), `scheme` (default `ccrr`), `frame` (the part of the grid the map is, below) |
 | `hexes` | `{hex, look}`, with a look from the list below |
-| `routes` | `{id, kind, hexes, bends, off, name}`: a `river`, `road`, `track` or `ley` line through two hexes or more, each next to the one before |
-| `places` | `{id, hex, kind, name, at, side, quiet}`: a `city`, `town`, `village`, `hamlet`, `inn`, `stronghold`, `ruin`, `lair`, `standing_stone`, `stone_circle`, `bridge`, `waterfall` or `mark` |
+| `routes` | `{id, kind, hexes, bends, off, name}`: a `river`, `road` or `track` through two hexes or more, each next to the one before |
+| `places` | `{id, hex, kind, name, at, side, quiet}`: a `city`, `town`, `village`, `hamlet`, `inn`, `stronghold`, `ruin`, `lair`, `bridge`, `waterfall` or `mark` |
 | `labels` | `{id, hex, text, at, what}`: a region's name, set larger; `what: 'water'` letters it as a water's |
 | `lakes` | `{id, hex, points, name, side}`: a water drawn by its own shore |
 | `detail`, `edge` | `'fine'` and `'bare'`: see Fine detail |
@@ -92,6 +92,36 @@ way; only a lake's shore runs as far as the lake does.
 
 `examples/harbour.mjs` uses all of it. A map without these fields draws exactly as it did before they existed.
 
+## Your own places and lines
+
+The library keeps to what any map might have. Give `extend` the kinds only your world
+has, and use them in records like the others:
+
+```js
+const extend = {
+  places: {
+    lighthouse: {
+      path: 'M-4,6L-2,-7H2L4,6ZM-3,-8V-12H3V-8Z',
+      half: 5,
+      styles: { 'fairytale-forest': { glow: { colour: '#ffe34d' } } },
+    },
+  },
+  routes: { border: { colour: '#7a2f2f', width: 0.05, dash: [0.3, 0.1], overlay: true } },
+};
+drawHexMap(map, { style, extend });
+placeIcon('lighthouse', { style, extend });
+```
+
+- A place is a silhouette: SVG path data in a box about -10 to 10 each way, its foot at
+  6. Each style draws it in its own ink. It may have a `fill`, a `glow`, `solid: true` (never
+  drawn in outline) and `half` its width, for its name to keep clear.
+- A line has a `colour`, and a `width` and `dash` in hexes' sizes. `overlay: true` is for one that isn't
+  on the ground, such as a border: its name stands on it, and other names may cross it.
+- `styles` says what differs in one style.
+
+It is plain data, so it can come from a file. A standard kind can't be replaced, and anything that isn't
+a path, a colour or a number is left out.
+
 ## Options
 
 | Option | Default | |
@@ -104,6 +134,7 @@ way; only a lake's shore runs as far as the lake does.
 | `id` | `'map'` | give each map on one page its own |
 | `window` | see below | the hexes to draw, as `[[col, row], …]` |
 | `fonts` | the style's | `{place, label, number}`: CSS font families |
+| `extend` | none | kinds of place and line of your own (above) |
 | `textures` | none | `{paper, wood}`: tiling pictures for Fairytale Forest, each `{href, size, opacity}` (below) |
 
 To make a map of part of a larger grid, give the grid a `frame`: `[3, 27, 1, 18]`

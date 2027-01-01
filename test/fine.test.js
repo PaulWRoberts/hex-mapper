@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { harbour } from '../examples/harbour.mjs';
+import { extend, harbour } from '../examples/harbour.mjs';
 import { island } from '../examples/island.mjs';
 import { between, freeLake, freeRoute, moved, placeAt, records, roundLake, sameMark } from '../src/editing.js';
 import { drawHexMap, PLACES, placeIcon, STYLES } from '../src/index.js';
@@ -22,9 +22,9 @@ test('a map without fine detail says nothing of it in any style', () => {
 
 test('every style draws the harbour: names, route names and every kind of place', () => {
   for (const style of styles) {
-    const art = drawHexMap(harbour, { style, seed: 'harbour' });
+    const art = drawHexMap(harbour, { style, seed: 'harbour', extend });
     assert.ok(!/NaN|undefined/.test(art.svg), style);
-    for (const name of ['Saltmouth', 'Old Tom', 'Black', 'Salt Bay', 'The Withy', 'ANVIL']) assert.ok(art.svg.includes(name), `${style}: ${name}`);
+    for (const name of ['Saltmouth', 'Old Tom', 'Black', 'Salt Bay', 'The Withy', 'SALT MARCH']) assert.ok(art.svg.includes(name), `${style}: ${name}`);
   }
   for (const kind of PLACES) for (const style of styles) assert.match(placeIcon(kind, { style }), /^<svg[^]*<\/svg>$/, `${style} ${kind}`);
 });
@@ -106,7 +106,7 @@ test('a spot moved over a hex\'s edge belongs to the next hex', () => {
 
 test('shapes carry it all to the drawing, the setup with them', () => {
   const out = records(grid, [{ id: 's', kind: 'setup', detail: 'fine', edge: 'bare' }, { id: 'l', kind: 'lake', ...roundLake('0303'), name: 'Mere' },
-    { id: 'r', kind: 'route', what: 'ley', hexes: ['0303', '0304'], name: 'X' }]);
+    { id: 'r', kind: 'route', what: 'track', hexes: ['0303', '0304'], name: 'X' }]);
   assert.equal(out.detail, 'fine');
   assert.equal(out.lakes[0].name, 'Mere');
   assert.equal(out.routes[0].name, 'X');
@@ -139,4 +139,28 @@ test('an icon for an unknown kind is a mark, and a strange side is no side', () 
 test('a lake told a side has its name there, though it would fit inside', () => {
   const at = (side) => Number(drawHexMap({ grid, detail: 'fine', lakes: [{ id: 'l', ...roundLake('0303', 180, 100), name: 'Mere', side }] }).svg.match(/<text x="([\d.]+)"[^>]*data-lake-name/)[1]);
   assert.ok(at('left') < at(undefined) && at(undefined) < at('right'));
+});
+
+test('a caller\'s own places and lines are drawn in every style, in its dress', () => {
+  for (const style of styles) {
+    const { svg } = drawHexMap(harbour, { style, extend });
+    assert.ok(svg.includes('data-place="lighthouse"') && svg.includes('data-routes="border"'), style);
+    assert.equal(svg.includes('#ffe34d'), style === 'fairytale-forest', style);
+    const plain = drawHexMap({ ...harbour, detail: undefined }, { style, extend }).svg;
+    assert.ok(plain.includes('data-place="lighthouse"') && !/NaN|undefined/.test(plain), style);
+    assert.notEqual(placeIcon('lighthouse', { style, extend }), placeIcon('mark', { style }));
+    assert.ok(!drawHexMap(harbour, { style }).svg.includes('lighthouse'), 'unknown without it');
+  }
+  assert.ok(drawHexMap(harbour, { extend }).thingsAt(...drawHexMap(harbour).point({ hex: '0103', at: [20, -10] }), 5).some((t) => t.id === 'light'));
+});
+
+test('a kind of one\'s own can\'t carry markup, or replace a standard one', () => {
+  const bad = { places: { inn: { path: 'M0,0H1' }, 'a"b': { path: 'M0,0H1' }, hole: { path: '"/><script>' }, tower: { path: 'M0,0H1', fill: '"/><script>', glow: { colour: 'url(#x)' } } },
+    routes: { road: { colour: '#123456' }, wall: { colour: '"><script>', width: '9"' } } };
+  const map = { grid, places: ['inn', 'a"b', 'hole', 'tower'].map((kind, i) => ({ id: kind, hex: `030${i + 1}`, kind })),
+    routes: [{ id: 'r', kind: 'road', hexes: ['0101', '0102'] }, { id: 'w', kind: 'wall', hexes: ['0201', '0202'], name: 'W' }] };
+  const { svg } = drawHexMap(map, { extend: bad });
+  assert.ok(!svg.includes('script') && !svg.includes('#123456') && !svg.includes('a"b') && !svg.includes('data-place="hole"'));
+  assert.ok(svg.includes('data-place="tower"') && svg.includes('data-routes="wall"'));
+  assert.equal(placeIcon('inn', { extend: bad }), placeIcon('inn'));
 });

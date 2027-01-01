@@ -5,7 +5,7 @@
 //     grid:   {orientation: 'flat' | 'pointy', shifted: 'even' | 'odd',
 //              cols, rows, first: 1, scheme: 'ccrr' | 'cc.rr', frame: [2, 9, 1, 6]},
 //     hexes:  [{hex: '0805', look: 'forest'}, …],      // what each hex is
-//     routes: [{id, kind: 'river' | 'road' | 'track' | 'ley', hexes: ['0401', …],   // two hexes or more
+//     routes: [{id, kind: 'river' | 'road' | 'track', hexes: ['0401', …],   // two hexes or more
 //               bends, off, name}],
 //     places: [{id, hex, kind (PLACES below), name, at, side, quiet}],
 //     labels: [{id, hex, text, at, what}],
@@ -23,6 +23,7 @@
 // and `seed`, so a map draws the same everywhere. The styles name web fonts
 // but load none: the page does, or `fonts` names others (see the README).
 
+import { additions } from './extend.js';
 import { centre as unitCentre, corners as unitCorners, hexAt as unitHexAt, label, nearestHex, neighbours, onGrid, parseLabel, windowOf } from './grid.js';
 import { bentLine, icon, offset, standing, thingsAt } from './fine.js';
 import { lines } from './styles/common.js';
@@ -39,8 +40,8 @@ export const LOOKS = ['clear', 'grass', 'fields', 'forest', 'dense_forest', 'ope
   'fungal_forest', 'boggy_forest', 'craggy_forest', 'hilly_forest', 'jungle', 'hills', 'broken', 'mountains', 'volcano',
   'desert', 'ice', 'swamp', 'bog', 'water', 'city'];
 /** The kinds of route and place. */
-export const ROUTES = ['river', 'road', 'track', 'ley'];
-export const PLACES = ['city', 'town', 'village', 'hamlet', 'inn', 'stronghold', 'ruin', 'lair', 'standing_stone', 'stone_circle',
+export const ROUTES = ['river', 'road', 'track'];
+export const PLACES = ['city', 'town', 'village', 'hamlet', 'inn', 'stronghold', 'ruin', 'lair',
   'bridge', 'waterfall', 'mark'];
 /** The kinds of lettering `fonts` can name a font family for. */
 export const FONTS = ['place', 'label', 'number'];
@@ -89,11 +90,12 @@ const pictures = (given) => Object.fromEntries(TEXTURES.filter((k) => given?.[k]
 const ENDS = ['start', 'end', 'both'];
 
 /** A place's icon alone, as an <svg> `size` pixels across: for a picker or a key. */
-export function placeIcon(kind, { style = 'classic-atlas', size = 24 } = {}) {
-  const { dress } = STYLES[style] ?? classicAtlas;
-  if (!PLACES.includes(kind)) kind = 'mark';
+export function placeIcon(kind, { style = 'classic-atlas', size = 24, extend } = {}) {
+  const { dress, id } = STYLES[style] ?? classicAtlas;
+  const added = additions(extend, id, PLACES).places.get(kind);
+  if (!added && !PLACES.includes(kind)) kind = 'mark';
   size = Number(size) || 24;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -16 28 28" width="${size}" height="${size}" aria-hidden="true">${icon(kind, 0, 0, 1, dress, { part: 'glow' })}${icon(kind, 0, 0, 1, dress)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -16 28 28" width="${size}" height="${size}" aria-hidden="true">${icon(kind, 0, 0, 1, dress, { part: 'glow', added })}${icon(kind, 0, 0, 1, dress, { added })}</svg>`;
 }
 
 /** Draw the map. See the top of this file for the records and options. */
@@ -137,7 +139,9 @@ export function drawHexMap(map, options = {}) {
   // a mark left past the frame doesn't show, nor hold the edge back
   if (map.grid.frame) cells = cells.filter((c) => onGrid(map.grid, c.at));
   const past = map.edge === 'bare' ? [] : runOn(map.grid, scheme, shown, new Map(cells.map((c) => [c.hex, c.look])));
+  const more = additions(options.extend, style.id, [...PLACES, ...ROUTES]);
   const ctx = {
+    added: more,
     grid, scheme, R, pad, width, height, origin: [ox, oy], uid, seed, esc, centre, corners, inWindow,
     shown: shown.map((h) => ({ hex: label(h, scheme), at: h })),
     // the hexes to fill: the window's, and those of `ring` 1 just past the map's edge
@@ -145,7 +149,7 @@ export function drawHexMap(map, options = {}) {
     cells: [...cells.filter((c) => inWindow.has(c.hex)), ...past.filter((c) => c.ring === 1 && c.look !== 'city' && c.look !== 'volcano')],
     all: [...cells, ...past],      // outlines and water depth run past the window's edge
     look: new Map([...cells, ...past].map((c) => [c.hex, c.look])),
-    routes: (map.routes ?? []).filter((r) => ROUTES.includes(r.kind))
+    routes: (map.routes ?? []).filter((r) => ROUTES.includes(r.kind) || more.routes.has(r.kind))
       .map((r) => {
         const through = (r.hexes ?? []).map((h, i) => ({ at: parse(h), bends: (r.bends?.[i] ?? []).filter(offset) })).filter(({ at }) => at);
         const bent = through.some(({ bends }) => bends.length) || ENDS.includes(r.off);
@@ -156,7 +160,7 @@ export function drawHexMap(map, options = {}) {
     lakes: (map.lakes ?? []).map((l) => ({ ...l, points: (l.points ?? []).filter(offset) })).filter((l) => parse(l.hex) && l.points.length > 2),
     fine: map.detail === 'fine',
     unprinted: [],
-    places: (map.places ?? []).filter((p) => PLACES.includes(p.kind) && parse(p.hex)),
+    places: (map.places ?? []).filter((p) => (PLACES.includes(p.kind) || more.places.has(p.kind)) && parse(p.hex)),
     labels: (map.labels ?? []).filter((l) => parse(l.hex) && String(l.text ?? '').trim()),
     here: map.here && parse(map.here) ? label(parse(map.here), scheme) : null,
     numbers: options.numbers !== false,
@@ -167,7 +171,7 @@ export function drawHexMap(map, options = {}) {
   // each route's line as the style draws it, kept as it goes by, for names, bridges and taps
   ctx.lineOf = ctx.routes.filter((r) => r.bent).map((route) => ({ route, points: bentLine(ctx, route) }));
   const ways = style.ways ?? {};
-  for (const kind of ROUTES) {
+  for (const kind of [...ROUTES, ...more.routes.keys()]) {
     const [amp, wiggles] = ways[kind] ?? [0, 1];
     ctx.lineOf.push(...lines({ ...ctx, routes: ctx.routes.filter((r) => !r.bent) }, kind, amp, wiggles));
   }
