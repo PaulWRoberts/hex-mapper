@@ -74,6 +74,16 @@ export function hexAt(grid, x, y) {
   return fromAxial(grid, round(q, r));
 }
 
+/** The hex on the map nearest a point: the one it is in, or off the map's edge the one beside it. */
+export function nearestHex(grid, x, y) {
+  const at = hexAt(grid, x, y);
+  if (onGrid(grid, at)) return at;
+  const f = first(grid); const [c0, c1, r0, r1] = grid.frame ?? [f, f + grid.cols - 1, f, f + grid.rows - 1];
+  const held = (n, low, high) => Math.min(high, Math.max(low, n));
+  const near = [held(at[0], c0, c1), held(at[1], r0, r1)]; const far = (h) => { const [a, b] = centre(grid, h); return Math.hypot(a - x, b - y); };
+  return [near, ...neighbours(grid, near).map(([, h]) => h)].sort((a, b) => far(a) - far(b))[0];
+}
+
 /** The hexes a straight line from hex `a` to hex `b` passes through, in
  *  order, `a` left out and `b` last (each next to the one before): a hand
  *  dragged quicker than a hex at a time still lays every hex between. A

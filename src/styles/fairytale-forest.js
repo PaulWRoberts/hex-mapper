@@ -10,9 +10,10 @@
 // the map, so painting one hex never redraws the edge anywhere else.
 
 import { label as labelOf, neighbours } from '../grid.js';
+import { lakePath } from '../fine.js';
 import { closed, loops, resample, smooth } from '../outline.js';
 import { field, rng } from '../random.js';
-import { cull, gridAndNumbers, marks, network, spots } from './common.js';
+import { added, cull, gridAndNumbers, marks, network, spots } from './common.js';
 
 const INK = '#0d0a05';
 const PAPER = '#ecdba8';
@@ -292,6 +293,21 @@ function fields(ctx, farms) {
   return { ground: ground.drawn(), ink: `${ink.drawn()}<path d="${d}" stroke="#6b5732" stroke-width="${f(R * 0.09)}" opacity=".45" transform="translate(${f(R * 0.02)},${f(R * 0.025)})"/><path d="${d}" stroke="#1c2408" stroke-width="${f(R * 0.062)}" stroke-linecap="round"/><path d="${d}" stroke="#6f9427" stroke-width="${f(R * 0.034)}" stroke-linecap="round"/>` };
 }
 
+// fine detail: the icons' colours and the lettering (../fine.js)
+const DRESS = { k: 0.023, ink: INK, halo: '#fffbe9', water: TEAL, falls: '#e6fbff', cross: '#c2231b' };
+const FELL = "'IM Fell English', Georgia, serif";
+const CARVED = "'IM Fell English SC', 'IM Fell English', Georgia, serif";
+const FACES = {
+  region: { font: "Almendra, 'IM Fell English', Georgia, serif", weight: 'bold', size: 0.4, spacing: 0.02, fill: '#fffbe9', halo: '#120d04', haloWidth: 0.1 },
+  water: { font: FELL, italic: true, size: 0.28, spacing: 0.01, fill: '#a9f1ff', halo: '#053c44', haloWidth: 0.07 },
+  settlement: { font: CARVED, small: true, size: 0.26, spacing: 0.01, fill: '#ffc862', halo: '#120d04', haloWidth: 0.08 },
+  site: { font: CARVED, small: true, size: 0.24, spacing: 0.01, fill: '#fff3b8', halo: '#120d04', haloWidth: 0.08 },
+  road: { font: FELL, italic: true, size: 0.21, fill: '#5b2413', halo: '#f3e3b5', haloWidth: 0.05 },
+  track: { font: FELL, italic: true, size: 0.21, fill: '#5b2413', halo: '#f3e3b5', haloWidth: 0.05 },
+  river: { font: FELL, italic: true, size: 0.21, fill: '#a9f1ff', halo: '#053c44', haloWidth: 0.06 },
+  other: { font: CARVED, small: true, size: 0.34, spacing: 0.08 },
+};
+
 /* ---- the map ------------------------------------------------------------- */
 
 function draw(ctx) {
@@ -457,16 +473,20 @@ ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
   // wood's edge is, so the two keep together
   const lakes = cull(ctx, ctx.all.filter((c) => c.look === 'water')).map(({ loop }) => smooth(resample(loop, R * 0.33).map(nudge), 3));
   const lake = lakes.length ? closed(lakes) : '';
-  const damp = network(ctx, 'river', { amp: 0.5, wiggles: 1.1, layers: [{ stroke: '#2b3208', width: 0.3 }] }) + (lake && `<path d="${lake}" fill="none" stroke="#2b3208" stroke-width="${f(R * 0.3)}"/>`);
+  const pools = lakePath(ctx);       // the lakes drawn by hand
+  const damp = network(ctx, 'river', { amp: 0.5, wiggles: 1.1, layers: [{ stroke: '#2b3208', width: 0.3 }] }) + (lake && `<path d="${lake}" fill="none" stroke="#2b3208" stroke-width="${f(R * 0.3)}"/>`)
+    + (pools && `<path d="${pools}" fill="none" stroke="#2b3208" stroke-width="${f(R * 0.3)}"/>`);
   if (damp) add(`<g filter="${use('glow')}" opacity=".42">${damp}</g>`);
   add(network(ctx, 'river', { amp: 0.5, wiggles: 1.1, layers: [{ stroke: TEAL, width: 0.125 }] }));
   if (lake) add(`<path d="${lake}" fill="${TEAL}" fill-rule="evenodd" data-water=""/>`);
+  if (pools) add(`<path d="${pools}" fill="${TEAL}" data-lake=""/>`);
+  add(added(ctx));
   add(network(ctx, 'track', { amp: 0.25, wiggles: 1, layers: [{ stroke: '#5a4300', width: 0.095, opacity: 0.3 }, { stroke: YELLOW, width: 0.075, dash: [0.12, 0.13] }, { stroke: '#b08400', width: 0.03, dash: [0.12, 0.13] }] }));
   add(network(ctx, 'road', { amp: 0.23, wiggles: 0.8, layers: [{ stroke: '#5a4300', width: 0.155, opacity: 0.45 }, { stroke: YELLOW, width: 0.125 }, { stroke: GILT, width: 0.075 }] }));
 
   // the lettering: small capitals edged in black, a settlement's gold and any
   // other place's cream; a region's name larger, and a water's in blue italics
-  add(marks(ctx, { ink: INK, font: "'IM Fell English', Georgia, serif", here: '#c2231b', hereHalo: '#fffbe9',
+  add(marks(ctx, { ink: INK, font: "'IM Fell English', Georgia, serif", here: '#c2231b', hereHalo: '#fffbe9', fine: { dress: DRESS, faces: FACES },
     mark: (kind, x, y) => place(kind, x, y, R),
     name: ({ kind }) => ({ font: "'IM Fell English SC', 'IM Fell English', Georgia, serif", size: 0.27, spacing: 0.01, fill: kind === 'town' || kind === 'village' ? '#ffc862' : '#fff3b8', halo: '#120d04', haloWidth: 0.085 }),
     label: ({ hex }) => (ctx.look.get(hex) === 'water'
@@ -478,4 +498,4 @@ ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
   return out.join('');
 }
 
-export default { id: 'fairytale-forest', name: 'Fairytale Forest', draw };
+export default { id: 'fairytale-forest', name: 'Fairytale Forest', draw, dress: DRESS, ways: { river: [0.5, 1.1], track: [0.25, 1], road: [0.23, 0.8] } };

@@ -37,6 +37,8 @@ export function centre(grid: Grid, hex: Hex): Point;
 export function corners(grid: Grid, hex: Hex): Point[];
 /** The hex whose area holds the point (same units), on the grid or not. */
 export function hexAt(grid: Grid, x: number, y: number): Hex;
+/** The hex on the map nearest a point: the one it is in, or past the map's edge the one beside it. */
+export function nearestHex(grid: Grid, x: number, y: number): Hex;
 /** The hexes a straight line from `a` to `b` passes through, `a` left out
  *  and `b` last. `side` picks which way a line along hexes' edges goes. */
 export function hexLine(grid: Grid, a: Hex, b: Hex, side?: 1 | -1): Hex[];

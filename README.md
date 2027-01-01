@@ -56,9 +56,11 @@ that doesn't parse, are left out.
 |---|---|
 | `grid` | `orientation` (`flat` or `pointy`), `shifted` (`even` or `odd`: the columns, or rows on a pointy grid, that sit half a hex further along), `cols`, `rows`, `first` (the first number, default 1), `scheme` (default `ccrr`), `frame` (the part of the grid the map is, below) |
 | `hexes` | `{hex, look}`, with a look from the list below |
-| `routes` | `{id, kind, hexes}`: a `river`, `road` or `track` through two hexes or more, each next to the one before |
-| `places` | `{id, hex, kind, name}`: a `town`, `village`, `ruin`, `lair`, `stronghold` or `mark` |
-| `labels` | `{id, hex, text}`: a region's name, set larger |
+| `routes` | `{id, kind, hexes, bends, off, name}`: a `river`, `road` or `track` through two hexes or more, each next to the one before |
+| `places` | `{id, hex, kind, name, at, side, quiet}`: a `city`, `town`, `village`, `hamlet`, `inn`, `stronghold`, `ruin`, `lair`, `bridge`, `waterfall` or `mark` |
+| `labels` | `{id, hex, text, at, what}`: a region's name, set larger; `what: 'water'` letters it as a water's |
+| `lakes` | `{id, hex, points, name, side}`: a water drawn by its own shore |
+| `detail`, `edge` | `'fine'` and `'bare'`: see Fine detail |
 | `here` | the hex marked "we are here?", or `null` |
 
 **Looks:** `clear`, `grass`, `fields`, `forest`, `dense_forest`, `open_forest`,
@@ -67,6 +69,58 @@ that doesn't parse, are left out.
 `volcano`, `desert`, `ice`, `swamp`, `bog`, `water`, `city`.
 
 They are generic on purpose. Map your own game's terrains onto them.
+
+### Fine detail
+
+Left alone, a map is drawn hex by hex: each place in the middle of its hex, and each
+route through the middles. To draw one as a cartographer would, put things where you
+want them and set `detail: 'fine'`, which makes icons smaller and letters names so they
+keep clear of each other. A route's `name` prints along it on any map.
+
+A spot in a hex is `[across, down]` from its centre, in hundredths of the hex's size
+(centre to corner). `[0, -50]` is halfway up to the top. It may reach 200 each
+way; only a lake's shore runs as far as the lake does.
+
+- `at` is where a place or label stands. A hex can hold several places.
+- `side` (`left`, `right`, `above`, `below`) fixes which side of its icon, or of its lake, a name stands. Without it the map picks.
+- `quiet: true` keeps a place's name off the map.
+- `bends` are the spots a route runs through, a list for each of its `hexes`. An empty
+  list means the centre. A route with bends may lie in one hex.
+- `off` (`start`, `end`, `both`) runs that end of a route on off the paper.
+- A lake's `points` are its shore, from the centre of its `hex`.
+- `edge: 'bare'` leaves plain paper past the map's edge.
+
+`examples/harbour.mjs` uses all of it. A map without these fields draws exactly as it did before they existed.
+
+## Your own places and lines
+
+The library keeps to what any map might have. Give `extend` the kinds only your world
+has, and use them in records like the others:
+
+```js
+const extend = {
+  places: {
+    lighthouse: {
+      path: 'M-4,6L-2,-7H2L4,6ZM-3,-8V-12H3V-8Z',
+      half: 5,
+      styles: { 'fairytale-forest': { glow: { colour: '#ffe34d' } } },
+    },
+  },
+  routes: { border: { colour: '#7a2f2f', width: 0.05, dash: [0.3, 0.1], overlay: true } },
+};
+drawHexMap(map, { style, extend });
+placeIcon('lighthouse', { style, extend });
+```
+
+- A place is a silhouette: SVG path data in a box about -10 to 10 each way, its foot at
+  6. Each style draws it in its own ink. It may have a `fill`, a `glow`, `solid: true` (never
+  drawn in outline) and `half` its width, for its name to keep clear.
+- A line has a `colour` (`#` and hex digits, or a CSS name), an `opacity`, and a `width` and `dash` in hexes' sizes. `overlay: true` is for one that isn't
+  on the ground, such as a border: its name stands on it, and other names may cross it.
+- `styles` says what differs in one style.
+
+It is plain data, so it can come from a file. A standard kind can't be replaced, and anything that isn't
+a path, a colour or a number is left out.
 
 ## Options
 
@@ -80,6 +134,7 @@ They are generic on purpose. Map your own game's terrains onto them.
 | `id` | `'map'` | give each map on one page its own |
 | `window` | see below | the hexes to draw, as `[[col, row], …]` |
 | `fonts` | the style's | `{place, label, number}`: CSS font families |
+| `extend` | none | kinds of place and line of your own (above) |
 | `textures` | none | `{paper, wood}`: tiling pictures for Fairytale Forest, each `{href, size, opacity}` (below) |
 
 To make a map of part of a larger grid, give the grid a `frame`: `[3, 27, 1, 18]`
@@ -119,7 +174,7 @@ something else: `ornateFrame(width, height, { size, colours })` from
 
 ## The answer
 
-`drawHexMap` returns `{svg, width, height, style, centre, hexAt}`.
+`drawHexMap` returns `{svg, width, height, style, centre, hexAt, spotAt, point, thingsAt, unprinted}`.
 `centre('0303')` is where that hex sits in the drawing, and `hexAt(x, y)` is
 the number of the hex at a point, or `null`. Both use the drawing's own units,
 so scale a pointer's position first if the page shows the map at another size:
@@ -131,6 +186,13 @@ const hex = map.hexAt(
   (event.clientY - box.top) * (map.height / box.height),
 );
 ```
+
+`spotAt(x, y)` is the spot at a point, as `{hex, at}`, and `point({hex, at})` is where
+a spot is. `thingsAt(x, y, reach)` lists the places, labels, routes and lakes drawn near
+a point as `{kind, id, d}`, to pick one up. `unprinted` lists the ids of routes too short
+for their names.
+
+`placeIcon(kind, { style, size, extend })` gives one place's icon as SVG, for a key or a picker.
 
 ## Fonts
 
@@ -182,11 +244,17 @@ const { svg } = drawHexMap(records(grid, shapes));
 | `traceRoute(grid, laying, hex)` | lays one by dragging, filling in the hexes a quick hand skips |
 | `brushStroke(grid, stroke, hex, reach)` | the hexes a brush has covered in a drag, to paint or rub out |
 | `brushOver(grid, hex, reach)` | the hexes a brush covers at one spot |
+| `freeRoute(grid, spots, {joins})` | turns a line drawn freely into a route with bends, its ends joined to what they nearly touch |
+| `freeLake(grid, spots)` | turns a loop drawn freely into a lake, or says why it can't |
+| `roundLake(hex, across, down)` | a round lake, for a tool without a pointer |
+| `moved(grid, spot, by)` | a spot moved, in the hex it then stands in |
+| `between(grid, a, b)` | how far apart two spots are |
+| `placeAt(grid, shapes, spot)` | the place whose icon is at a spot |
 | `eraseAt(shapes, hex)` | the id of the topmost shape on a hex |
 | `replaced(shapes, kind, hex)` | the shape a new one takes the place of |
 | `sameMark(old, shape)` | whether a mark would change nothing |
 | `sightOf(grid, shapes, focus, {kept, was})` | a window for a big grid that holds still while the marks stay inside it, grows past them, and comes back in once they are erased |
-| `LOOK_NAMES`, `ROUTE_NAMES`, `PLACE_NAMES` | English words for a toolbar |
+| `LOOK_NAMES`, `ROUTE_NAMES`, `PLACE_NAMES`, `PLACE_GROUPS` | English words for a toolbar |
 
 `hex-mapper/grid` has the hex geometry on its own: neighbours, lines, axial
 coordinates and the hex under a point. Type definitions are included for all
