@@ -164,3 +164,18 @@ test('a kind of one\'s own can\'t carry markup, or replace a standard one', () =
   assert.ok(svg.includes('data-place="tower"') && svg.includes('data-routes="wall"'));
   assert.equal(placeIcon('inn', { extend: bad }), placeIcon('inn'));
 });
+
+test('a caller\'s own line lies over water, and odd names and values are taken as they are', () => {
+  const map = { grid, cells: [{ hex: '0101', look: 'water' }, { hex: '0201', look: 'water' }],
+    lakes: [{ hex: '0302', points: [[-60, -50], [60, -50], [60, 50], [-60, 50]] }],
+    routes: [{ id: 'b', hexes: ['0101', '0201', '0301', '0302', '0402'], kind: 'constructor' }], places: [{ id: 'p', hex: '0403', kind: 'road' }] };
+  const mine = { routes: { constructor: { colour: '#12345', opacity: 0, overlay: true } }, places: { road: { path: 'M1e-1,0H6V6Z' }, blank: { path: 'L1,1' } } };
+  for (const style of styles) {
+    const { svg } = drawHexMap(map, { style, extend: mine });
+    const line = svg.indexOf('data-routes="constructor"');
+    assert.ok(line > svg.indexOf('data-lake'), style);
+    assert.match(svg.slice(svg.lastIndexOf('<g', line), line), /stroke="#555".*opacity="0"/);
+    assert.ok(svg.includes('data-place="road"'), style);
+  }
+  assert.equal(placeIcon('blank', { extend: mine }), placeIcon('mark'));
+});

@@ -3,8 +3,8 @@
 // lines"): what isn't safe to put in a drawing is left out, or its default used.
 
 const ID = /^[a-z][a-z0-9_-]{0,39}$/i;
-const PATH = /^[MLHVCSQTAZ\d\s.,+-]{1,4000}$/i;
-const COLOUR = /^(#[0-9a-f]{3,8}|[a-z]{3,30})$/i;
+const PATH = /^\s*M[MLHVCSQTAZE\d\s.,+-]{1,4000}$/i;
+const COLOUR = /^(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z]{3,30})$/i;
 const colour = (c) => (typeof c === 'string' && COLOUR.test(c) ? c : '');
 const number = (n, least, most, other) => (typeof n === 'number' && n >= least && n <= most ? n : other);
 
@@ -22,9 +22,9 @@ function route({ colour: ink, width, opacity, dash, overlay }) {
 }
 
 /** What `extend` adds in `style`: {places, routes}, each a Map by kind. A
- *  standard kind (in `known`) can't be replaced. */
-export function additions(extend, style, known) {
-  const read = (given, make) => new Map(Object.entries(given ?? {}).filter(([kind, d]) => ID.test(kind) && !known.includes(kind) && d)
+ *  standard kind can't be replaced. */
+export function additions(extend, style, standard) {
+  const read = (given, make, known) => new Map(Object.entries(given ?? {}).filter(([kind, d]) => ID.test(kind) && !known.includes(kind) && d)
     .map(([kind, d]) => [kind, make({ ...d, ...(d.styles && Object.hasOwn(d.styles, style) ? d.styles[style] : null) })]).filter(([, made]) => made));
-  return { places: read(extend?.places, place), routes: read(extend?.routes, route) };
+  return { places: read(extend?.places, place, standard.places), routes: read(extend?.routes, route, standard.routes) };
 }

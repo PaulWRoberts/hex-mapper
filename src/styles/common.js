@@ -46,7 +46,7 @@ export function lines(ctx, kind, amp, wiggles) {
 export function network(ctx, kind, { amp, wiggles, layers }) {
   const found = lines(ctx, kind, amp, wiggles);
   if (!found.length) return '';
-  return layers.map((layer) => `<g fill="none" stroke="${layer.stroke}" stroke-width="${f(layer.width * ctx.R)}" stroke-linecap="round" stroke-linejoin="round"${layer.dash ? ` stroke-dasharray="${layer.dash.map((d) => f(d * ctx.R)).join(' ')}"` : ''}${layer.opacity ? ` opacity="${layer.opacity}"` : ''} data-routes="${kind}">${
+  return layers.map((layer) => `<g fill="none" stroke="${layer.stroke}" stroke-width="${f(layer.width * ctx.R)}" stroke-linecap="round" stroke-linejoin="round"${layer.dash ? ` stroke-dasharray="${layer.dash.map((d) => f(d * ctx.R)).join(' ')}"` : ''}${layer.opacity != null ? ` opacity="${layer.opacity}"` : ''} data-routes="${kind}">${
     found.map(({ points }) => `<path d="${open(points)}"/>`).join('')}</g>`).join('');
 }
 

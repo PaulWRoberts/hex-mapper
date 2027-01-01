@@ -474,13 +474,13 @@ ${blur('soft', 0.055)}${blur('glow', 0.13)}${blur('feather', 0.03)}
   const lakes = cull(ctx, ctx.all.filter((c) => c.look === 'water')).map(({ loop }) => smooth(resample(loop, R * 0.33).map(nudge), 3));
   const lake = lakes.length ? closed(lakes) : '';
   const pools = lakePath(ctx);       // the lakes drawn by hand
-  add(added(ctx));
   const damp = network(ctx, 'river', { amp: 0.5, wiggles: 1.1, layers: [{ stroke: '#2b3208', width: 0.3 }] }) + (lake && `<path d="${lake}" fill="none" stroke="#2b3208" stroke-width="${f(R * 0.3)}"/>`)
     + (pools && `<path d="${pools}" fill="none" stroke="#2b3208" stroke-width="${f(R * 0.3)}"/>`);
   if (damp) add(`<g filter="${use('glow')}" opacity=".42">${damp}</g>`);
   add(network(ctx, 'river', { amp: 0.5, wiggles: 1.1, layers: [{ stroke: TEAL, width: 0.125 }] }));
   if (lake) add(`<path d="${lake}" fill="${TEAL}" fill-rule="evenodd" data-water=""/>`);
   if (pools) add(`<path d="${pools}" fill="${TEAL}" data-lake=""/>`);
+  add(added(ctx));
   add(network(ctx, 'track', { amp: 0.25, wiggles: 1, layers: [{ stroke: '#5a4300', width: 0.095, opacity: 0.3 }, { stroke: YELLOW, width: 0.075, dash: [0.12, 0.13] }, { stroke: '#b08400', width: 0.03, dash: [0.12, 0.13] }] }));
   add(network(ctx, 'road', { amp: 0.23, wiggles: 0.8, layers: [{ stroke: '#5a4300', width: 0.155, opacity: 0.45 }, { stroke: YELLOW, width: 0.125 }, { stroke: GILT, width: 0.075 }] }));
 

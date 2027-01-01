@@ -434,7 +434,6 @@ function draw(ctx) {
   }
   if (floors) add(`<g filter="${use('soft')}" fill="#eadfb4">${floors}</g>${town}`);
   add(caps);
-  add(added(ctx));
   // a river shows where it runs through a wood
   if (river && wood) { defs.push(`<mask id="${id('dry')}" ${whole}><rect width="${W}" height="${H}" fill="#fff"/>${sea ? `<path fill-rule="evenodd" d="${area(sea, -0.02)}" fill="#000"/>` : ''}</mask>`); add(`<g mask="${use('dry')}">${river}</g>`); }
 
@@ -456,6 +455,7 @@ function draw(ctx) {
   }
   const dim = { fill: '#eef5dc', halo: '#1d3a2c' };
   const grid = gridAndNumbers(ctx, { stroke: '#1c2418', opacity: 0.42, width: 0.017, fill: '#3a3a2a', halo: HALO, haloWidth: 0.045, size: 0.19, weight: 500, font: FACE, on: Object.fromEntries([...WOOD].map((l) => [l, dim])) });
+  add(added(ctx));
   add(network(ctx, 'track', { amp: 0.3, wiggles: 1.1, layers: [{ stroke: HALO, width: 0.13, opacity: 0.9 }, { stroke: '#a8322a', width: 0.066, dash: [0.001, 0.118] }] }));
   add(network(ctx, 'road', { amp: 0.28, wiggles: 0.9, layers: [{ stroke: HALO, width: 0.145 }, { stroke: '#a62a24', width: 0.068 }] }));
   add(grid);

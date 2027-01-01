@@ -49,6 +49,7 @@ export const FONTS = ['place', 'label', 'number'];
 export const TEXTURES = ['paper', 'wood'];
 /** The styles, by id. */
 export const STYLES = { 'classic-atlas': classicAtlas, 'fairytale-forest': fairytaleForest, 'pen-and-ink': penAndInk, 'modern-setting': modernSetting };
+const STANDARD = { places: PLACES, routes: ROUTES };
 
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -92,7 +93,7 @@ const ENDS = ['start', 'end', 'both'];
 /** A place's icon alone, as an <svg> `size` pixels across: for a picker or a key. */
 export function placeIcon(kind, { style = 'classic-atlas', size = 24, extend } = {}) {
   const { dress, id } = STYLES[style] ?? classicAtlas;
-  const added = additions(extend, id, PLACES).places.get(kind);
+  const added = additions(extend, id, STANDARD).places.get(kind);
   if (!added && !PLACES.includes(kind)) kind = 'mark';
   size = Number(size) || 24;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -16 28 28" width="${size}" height="${size}" aria-hidden="true">${icon(kind, 0, 0, 1, dress, { part: 'glow', added })}${icon(kind, 0, 0, 1, dress, { added })}</svg>`;
@@ -139,7 +140,7 @@ export function drawHexMap(map, options = {}) {
   // a mark left past the frame doesn't show, nor hold the edge back
   if (map.grid.frame) cells = cells.filter((c) => onGrid(map.grid, c.at));
   const past = map.edge === 'bare' ? [] : runOn(map.grid, scheme, shown, new Map(cells.map((c) => [c.hex, c.look])));
-  const more = additions(options.extend, style.id, [...PLACES, ...ROUTES]);
+  const more = additions(options.extend, style.id, STANDARD);
   const ctx = {
     added: more,
     grid, scheme, R, pad, width, height, origin: [ox, oy], uid, seed, esc, centre, corners, inWindow,
@@ -172,7 +173,7 @@ export function drawHexMap(map, options = {}) {
   ctx.lineOf = ctx.routes.filter((r) => r.bent).map((route) => ({ route, points: bentLine(ctx, route) }));
   const ways = style.ways ?? {};
   for (const kind of [...ROUTES, ...more.routes.keys()]) {
-    const [amp, wiggles] = ways[kind] ?? [0, 1];
+    const [amp, wiggles] = Object.hasOwn(ways, kind) ? ways[kind] : [0, 1];
     ctx.lineOf.push(...lines({ ...ctx, routes: ctx.routes.filter((r) => !r.bent) }, kind, amp, wiggles));
   }
   const body = style.draw(ctx);

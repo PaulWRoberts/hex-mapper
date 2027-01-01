@@ -115,7 +115,7 @@ placeIcon('lighthouse', { style, extend });
 - A place is a silhouette: SVG path data in a box about -10 to 10 each way, its foot at
   6. Each style draws it in its own ink. It may have a `fill`, a `glow`, `solid: true` (never
   drawn in outline) and `half` its width, for its name to keep clear.
-- A line has a `colour`, and a `width` and `dash` in hexes' sizes. `overlay: true` is for one that isn't
+- A line has a `colour` (`#` and hex digits, or a CSS name), an `opacity`, and a `width` and `dash` in hexes' sizes. `overlay: true` is for one that isn't
   on the ground, such as a border: its name stands on it, and other names may cross it.
 - `styles` says what differs in one style.
 
@@ -192,7 +192,7 @@ a spot is. `thingsAt(x, y, reach)` lists the places, labels, routes and lakes dr
 a point as `{kind, id, d}`, to pick one up. `unprinted` lists the ids of routes too short
 for their names.
 
-`placeIcon(kind, { style, size })` gives one place's icon as SVG, for a key or a picker.
+`placeIcon(kind, { style, size, extend })` gives one place's icon as SVG, for a key or a picker.
 
 ## Fonts
 
