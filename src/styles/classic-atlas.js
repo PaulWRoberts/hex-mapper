@@ -10,6 +10,7 @@
 // Symbols are drawn once, in units of a hex's size round 0, 0, and used many times.
 
 import { corners as unitCorners, label as labelOf, neighbours as around } from '../grid.js';
+import { inLake, lakePath, shores } from '../fine.js';
 import { closed, loops, open, smooth } from '../outline.js';
 import { field, rng } from '../random.js';
 import { gridAndNumbers, lines, marks, network } from './common.js';
@@ -157,6 +158,20 @@ function silhouette(kind, orientation) {
   return `${fill(SILHOUETTE[kind])}${fill(foot(orientation))}${OPENINGS[kind] ? fill(OPENINGS[kind], 'currentColor') : ''}`;
 }
 
+// fine detail: the icons' colours and the lettering (../fine.js)
+const DRESS = { k: 0.024, ink: INK, halo: '#f6f3e4', haloWidth: 3, water: WATER, falls: '#fff', cross: RED };
+const PALE = { halo: 'rgba(246,243,228,.72)', haloWidth: 0.07 };
+const FACES = {
+  region: { font: SERIF, weight: 800, size: 0.4, spacing: 0.03, caps: true, fill: INK, ...PALE },
+  water: { font: SERIF, weight: 700, italic: true, size: 0.28, fill: '#174f86', ...PALE },
+  settlement: { font: SERIF, weight: 800, size: 0.26, fill: INK, ...PALE },
+  site: { font: SERIF, weight: 700, size: 0.24, fill: INK, ...PALE },
+  road: { font: SERIF, weight: 600, italic: true, size: 0.21, fill: INK, ...PALE },
+  track: { font: SERIF, weight: 600, italic: true, size: 0.21, fill: INK, ...PALE },
+  river: { font: SERIF, weight: 600, italic: true, size: 0.21, fill: '#174f86', ...PALE },
+  ley: { font: SERIF, weight: 700, size: 0.34, spacing: 0.08, caps: true, fill: '#7a3b86' },
+};
+
 /* ---- the map ---------------------------------------------------------- */
 
 function draw(ctx) {
@@ -220,7 +235,8 @@ function draw(ctx) {
   // a river rises as a thread at a dry end no other river meets, and widens downstream
   const reaches = rivers.map(({ route, points }) => {
     const spring = (hex) => !isWater(hex) && joined.get(hex) === 1;
-    const [a, b] = [spring(route.hexes[0]), spring(route.hexes.at(-1))];
+    const on = (end) => route.off === end || route.off === 'both';     // it comes from off the paper, so it has no spring there
+    const [a, b] = [!on('start') && spring(route.hexes[0]), !on('end') && spring(route.hexes.at(-1))];
     const rise = a ? 0 : b ? 1 : null;
     return { points, wide: (t) => (rise === null ? 0.2 : 0.05 + 0.17 * Math.min(1, (rise ? 1 - t : t) * Math.max(1, (route.hexes.length - 1) / 2.5)) ** 0.7) };
   });
@@ -243,7 +259,8 @@ function draw(ctx) {
     return `<use href="#${id(kind)}" transform="translate(${f(x)} ${f(y)}) scale(${f(R * k)})"${colour && ` color="${colour}"`}/>`;
   };
   const taken = new Set(ctx.places.map((p) => p.hex));
-  const stream = rivers.flatMap(({ points }) => points);
+  const pools = lakePath(ctx);
+  const stream = [...rivers.flatMap(({ points }) => points), ...shores(ctx).flatMap(({ points }) => points)];
   const signs = [];
   for (const c of ctx.cells) {
     if (c.ring || taken.has(c.hex)) continue;  // only the colour runs on past the map; a place stands alone on its hex's colour
@@ -260,6 +277,7 @@ function draw(ctx) {
         if (room > best + 1e-6) { best = room; spot = q; }
       }
     } else if (ctx.numbers) spot = [mid[0], mid[1] + R * 0.06];
+    if (pools && inLake(ctx, spot)) continue;
     signs.push(symbol(c.look, () => SYMBOL[c.look](grid.orientation), spot, k));
   }
 
@@ -268,9 +286,11 @@ function draw(ctx) {
   // each colour's thin edge of itself closes the seams between hexes
   for (const [look, d] of flats) add(`<path d="${d}" fill="${plate(look)}" stroke="${plate(look)}" stroke-width="${f(R * 0.03)}" data-region="${look}"/>`);
   if (reaches.length) add(waterway(0.045, SHORE));
+  if (pools) add(`<path d="${pools}" fill="none" stroke="${SHORE}" stroke-width="${f(R * 0.09)}" stroke-linejoin="round"/>`);
   if (shore.length) add(`<path d="${closed(shore)}" fill="none" stroke="${SHORE}" stroke-width="${f(R * 0.045)}" stroke-linejoin="round"/>`);
   if (reaches.length) add(waterway(0, WATER));
   if (shore.length) add(`<path d="${closed(shore)}" fill="${WATER}" fill-rule="evenodd" data-water=""/>`);
+  if (pools) add(`<path d="${pools}" fill="${WATER}" data-lake=""/>`);
   // the symbols' ink runs over a shore that cuts close, as it was printed
   add(signs.join(''));
   // the hex lines, over ground and water alike, out to the frame
@@ -280,6 +300,7 @@ function draw(ctx) {
     c.forEach((a, i) => { const b = c[(i + 1) % 6]; web.set(`${Math.round(a[0] + b[0])},${Math.round(a[1] + b[1])}`, [a, b]); });
   }
   add(`<path d="${[...web.values()].map((l) => open(l)).join('')}" fill="none" stroke="#1f1d10" stroke-width="${f(R * 0.06)}" stroke-linecap="round" opacity=".62" data-grid=""/>`);
+  add(network(ctx, 'ley', { amp: 0, wiggles: 1, layers: [{ stroke: '#7a3b86', width: 0.045, opacity: 0.55 }] }));
   add(network(ctx, 'track', { amp: 0.1, wiggles: 0.8, layers: [{ stroke: INK, width: 0.095, dash: [0.001, 0.19] }] }));
   add(network(ctx, 'road', { amp: 0.1, wiggles: 0.7, layers: [{ stroke: INK, width: 0.12 }] }));
   add('</g>');
@@ -291,7 +312,7 @@ function draw(ctx) {
 
   add(gridAndNumbers(ctx, { width: 0, opacity: 0, fill: INK, halo: '', font: SERIF, size: 0.2,
     on: Object.fromEntries(['mountains', 'volcano'].map((k) => [k, { fill: INK, halo: '#c4925e' }])) }));
-  add(marks(ctx, { ink: INK, here: RED, hereHalo: PAPER, font: SERIF,
+  add(marks(ctx, { ink: INK, here: RED, hereHalo: PAPER, font: SERIF, fine: { dress: DRESS, faces: FACES },
     mark: (kind, x, y, hex) => `<g data-place="${kind}">${symbol(`place-${kind}`, () => silhouette(kind, grid.orientation), [x, y], 1, looks.get(hex) === 'water' ? WATER : plate(looks.get(hex)))}</g>`,
     // over the hex's top, clear of its number; in the top row, under it
     nameAt: (x, y) => [x, y - R * 0.96 > box.y0 + R * 0.2 ? y - R * 0.96 : y + R * 1.2],
@@ -321,4 +342,4 @@ function frame({ R, width: W, height: H }, { x0, y0, x1, y1 }) {
   return `<g data-frame="" pointer-events="none"><path d="M0,0H${W}V${H}H0ZM${f(x0)},${f(y0)}V${f(y1)}H${f(x1)}V${f(y0)}Z" fill="${PAPER}"/>${rows.join('')}</g>`;
 }
 
-export default { id: 'classic-atlas', name: 'Classic Setting', draw };
+export default { id: 'classic-atlas', name: 'Classic Setting', draw, dress: DRESS, ways: { river: [0.2, 1.1], track: [0.1, 0.8], road: [0.1, 0.7] } };

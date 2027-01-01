@@ -1,6 +1,7 @@
 // What every style draws the same way, in its own colours: the
 // mapper's routes, places, We are here?, labels, the grid and its numbers.
 
+import { bentLine, icon, lettering, SHARED, standing } from '../fine.js';
 import { loops, open } from '../outline.js';
 import { rng } from '../random.js';
 import { routeLine } from '../routes.js';
@@ -33,7 +34,7 @@ export function cull(ctx, hexes) {
 export function lines(ctx, kind, amp, wiggles) {
   return ctx.routes.filter((r) => r.kind === kind).map((route) => ({
     route,
-    points: routeLine(route.hexes.map((h) => ctx.centre(h)), { amp: amp * ctx.R, wiggles, seed: `${ctx.seed}:${route.id ?? route.hexes.join('')}` }),
+    points: route.bent ? bentLine(ctx, route) : routeLine(route.hexes.map((h) => ctx.centre(h)), { amp: amp * ctx.R, wiggles, seed: `${ctx.seed}:${route.id ?? route.hexes.join('')}` }),
   }));
 }
 
@@ -76,24 +77,26 @@ export function placeMark(kind, x, y, s, { ink = INK, paper = '#fbf6e8', flag = 
  * name and a label each have their own face: `name` and `label` are
  * {font, size (× R), weight, fill, halo, haloWidth (× R), spacing (× R),
  * caps, italic, turn (degrees)}, any left out from `font`, `ink` and `halo`, or a function of the
- * place or label that answers one. `mark(kind, x, y, hex)`
+ * place or label that answers one. `fine` {dress, faces} is what a map in fine detail is
+ * lettered with instead (../fine.js), and what the newer kinds of place wear on any map. `mark(kind, x, y, hex)`
  * draws a place in the style's own way, dead centre on its hex, and
  * `nameAt(x, y)` says where its name then goes.
  */
-export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', hereHalo = '', hereScale = 1, font = 'Georgia, serif', halo = '#fbf6e8', dot, name = {}, label = {}, mark = null, nameAt = (x, y) => [x, y + ctx.R * 0.42] } = {}) {
+export function marks(ctx, { ink = INK, paper = '#fbf6e8', here = '#b3241a', hereHalo = '', hereScale = 1, font = 'Georgia, serif', halo = '#fbf6e8', dot, name = {}, label = {}, mark = null, fine, nameAt = (x, y) => [x, y + ctx.R * 0.42] } = {}) {
   const R = ctx.R;
   const out = [];
-  for (const p of ctx.places) {
+  out.push(lettering(ctx, fine));
+  for (const p of ctx.fine ? [] : ctx.places) {
     if (!ctx.inWindow.has(p.hex)) continue;
-    const [x, y] = ctx.centre(p.hex);
+    const [x, y] = standing(ctx, p);
     const r = rng(`${ctx.seed}:${p.id ?? p.hex}`);
     const mx = mark ? x : x + (r() - 0.5) * R * 0.3; const my = mark ? y : y + (r() - 0.5) * R * 0.2;
-    out.push(mark ? mark(p.kind, mx, my, p.hex) : placeMark(p.kind, mx, my, R * 0.62, { ink, paper, dot }));
-    if (p.name) out.push(text(ctx, ...nameAt(mx, my), p.name, { font, size: 0.24, fill: ink, halo, haloWidth: 0.07, ...faceOf(name, p), ...own(ctx, 'place') }, 'data-place-name=""'));
+    out.push(SHARED.includes(p.kind) ? icon(p.kind, mx, my, R * 0.03, fine.dress, { part: 'glow' }) + icon(p.kind, mx, my, R * 0.03, fine.dress) : mark ? mark(p.kind, mx, my, p.hex) : placeMark(p.kind, mx, my, R * 0.62, { ink, paper, dot }));
+    if (p.name && !p.quiet) out.push(text(ctx, ...nameAt(mx, my), p.name, { font, size: 0.24, fill: ink, halo, haloWidth: 0.07, ...faceOf(name, p), ...own(ctx, 'place') }, 'data-place-name=""'));
   }
-  for (const l of ctx.labels) {
+  for (const l of ctx.fine ? [] : ctx.labels) {
     if (!ctx.inWindow.has(l.hex)) continue;
-    const [x, y] = ctx.centre(l.hex);
+    const [x, y] = standing(ctx, l);
     out.push(text(ctx, x, y + R * 0.1, l.text, { font, size: 0.32, weight: 'bold', spacing: 0.03, fill: ink, halo, haloWidth: 0.09, ...faceOf(label, l), ...own(ctx, 'label') }, 'data-label=""'));
   }
   if (ctx.here && ctx.inWindow.has(ctx.here)) {

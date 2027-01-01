@@ -7,6 +7,7 @@
 // Every mark is made from where it lies on the map, never from the order things
 // are drawn in, so painting a hex changes only the ground about it.
 
+import { lakePath } from '../fine.js';
 import { ornateFrame } from '../frame.js';
 import { hexAt, label as labelOf, neighbours } from '../grid.js';
 import { chance, lattice, plain } from '../lattice.js';
@@ -98,6 +99,21 @@ const MARK = {
   stronghold: `<path d="M-8 7v-14h4v3h2.500v-3h3v3h2.500v-3h4v14z" ${edge}/>`,
   ruin: `<path d="M-7 7v-10h4v3h3v-8l4 3v6h4v6z" ${edge}/>`,
   lair: `<path d="M-9 7q0-15 9-15t9 15h-5q0-8-4-8t-4 8z" ${edge}/>`,
+};
+
+// fine detail: the icons' colours and the lettering (../fine.js); settlements stay circles
+const DRESS = { k: 0.022, ink: '#111', halo: HALO, glow: ['#f6dc7a', 6, 0.7], water: '#5f9fb8', falls: '#fff', cross: '#111',
+  own: {
+    city: '<circle r="8.500" fill="#fffaf0" stroke="#111" stroke-width="2.600"/><circle r="4" fill="#111"/>',
+    town: '<circle r="7.500" fill="#fffaf0" stroke="#111" stroke-width="2.600"/>', village: '<circle r="6" fill="#fffaf0" stroke="#111" stroke-width="2.200"/>',
+    hamlet: '<circle r="4.200" fill="#fffaf0" stroke="#111" stroke-width="2.200"/>' } };
+const LIGHT = { font: FACE, halo: HALO };
+const FACES = {
+  region: { ...LIGHT, weight: 700, italic: true, size: 0.5, fill: '#1d5a44', haloWidth: 0.12 },
+  water: { ...LIGHT, weight: 600, italic: true, size: 0.28, fill: '#245a75', haloWidth: 0.08 },
+  settlement: { ...LIGHT, weight: 600, size: 0.26, fill: INK, haloWidth: 0.08 }, site: { ...LIGHT, weight: 500, size: 0.24, fill: INK, haloWidth: 0.08 },
+  road: { ...LIGHT, weight: 500, italic: true, size: 0.21, fill: '#7d1f1a', haloWidth: 0.07 }, track: { ...LIGHT, weight: 500, italic: true, size: 0.21, fill: '#7d1f1a', haloWidth: 0.07 },
+  river: { ...LIGHT, weight: 500, italic: true, size: 0.21, fill: '#245a75', haloWidth: 0.07 }, ley: { font: FACE, weight: 600, size: 0.34, spacing: 0.08, fill: '#8a4a86' },
 };
 
 /* ---- what lies under a map whatever is painted on it ---------------------- */
@@ -418,8 +434,16 @@ function draw(ctx) {
   }
   if (floors) add(`<g filter="${use('soft')}" fill="#eadfb4">${floors}</g>${town}`);
   add(caps);
+  add(network(ctx, 'ley', { amp: 0, wiggles: 1, layers: [{ stroke: '#8a4a86', width: 0.045, opacity: 0.55 }] }));
   // a river shows where it runs through a wood
   if (river && wood) { defs.push(`<mask id="${id('dry')}" ${whole}><rect width="${W}" height="${H}" fill="#fff"/>${sea ? `<path fill-rule="evenodd" d="${area(sea, -0.02)}" fill="#000"/>` : ''}</mask>`); add(`<g mask="${use('dry')}">${river}</g>`); }
+
+  // lakes drawn by hand, over whatever grows there
+  const pools = lakePath(ctx);
+  if (pools) {
+    defs.push(`<clipPath id="${id('lakes')}"><path d="${pools}"/></clipPath>`);
+    add(`<path d="${pools}" fill="none" stroke="#4d4a2a" stroke-width="${f(R * 0.2)}" opacity=".45" filter="${use('soft')}"/><path d="${pools}" fill="#8fbfce" data-lake=""/><g clip-path="${use('lakes')}"><path d="${pools}" fill="none" stroke="#dcefee" stroke-width="${f(R * 0.22)}" opacity=".85" filter="${use('soft')}"/></g><path d="${pools}" fill="none" stroke="${INK}" stroke-width="${f(R * 0.035)}" stroke-linejoin="round"/>`);
+  }
 
   /* ---- the paper, the grid, the ways and the lettering ---- */
   add(`${sheet('grain', 0.3)}`);
@@ -437,7 +461,7 @@ function draw(ctx) {
   add(grid);
   // a region's name takes the colour of its ground, and leans across it
   const tint = (l) => (WOOD.has(l) ? '#1d5a44' : l === 'water' || MIRE.has(l) ? '#22577c' : HILL.has(l) || PEAK.has(l) ? '#553a1c' : INK);
-  add(marks(ctx, { font: FACE, ink: INK, halo: HALO, here: '#c2231b', hereHalo: '#fffbe9', nameAt: (x, y) => [x, y + R * 0.44],
+  add(marks(ctx, { font: FACE, ink: INK, halo: HALO, here: '#c2231b', hereHalo: '#fffbe9', fine: { dress: DRESS, faces: FACES }, nameAt: (x, y) => [x, y + R * 0.44],
     mark: (kind, x, y) => `<g transform="translate(${f(x)},${f(y)}) scale(${(R * 0.0165).toFixed(3)})" data-place="${kind}">${MARK[kind] ?? cross}</g>`,
     name: { size: 0.34, weight: 500, haloWidth: 0.1 },
     label: ({ hex }) => ({ size: 0.62, weight: 700, italic: true, fill: tint(ctx.look.get(hex)), haloWidth: 0.14, turn: -8 }) }));
@@ -451,4 +475,4 @@ function draw(ctx) {
   return `<defs>${defs.join('')}</defs>${out.join('')}`;
 }
 
-export default { id: 'modern-setting', name: 'Modern Setting', pad: 0.95, draw };      // a margin wide enough for its frame
+export default { id: 'modern-setting', name: 'Modern Setting', pad: 0.95, draw, dress: DRESS, ways: { river: [0.62, 2.1], track: [0.3, 1.1], road: [0.28, 0.9] } };      // a margin wide enough for its frame

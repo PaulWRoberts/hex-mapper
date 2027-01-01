@@ -8,6 +8,7 @@
 // Each kind of stamp is drawn a few ways once (a group in the defs) and used many times, so a big wood stays a small picture. Stamps are
 // drawn in units of a hex's size, their foot at 0, 0, light from the right.
 
+import { inLake, lakePath, standing as standsAt } from '../fine.js';
 import { label as labelOf, neighbours as around } from '../grid.js';
 import { closed, inset, resample, smooth } from '../outline.js';
 import { field, hash, rng } from '../random.js';
@@ -365,6 +366,16 @@ function sorted(points, size) {
   };
 }
 
+// fine detail: the icons' colours and the lettering (../fine.js)
+const DRESS = { k: 0.025, ink: INK, halo: PAPER, haloWidth: 2.6, paper: PAPER, water: PAPER, falls: INK, cross: RED };
+const PLAIN = { font: "'Alegreya Sans SC', 'Arial Narrow', Arial, Helvetica, sans-serif", small: true, fill: INK, halo: PAPER, haloWidth: 0.08 };
+const FACES = {
+  region: { ...PLAIN, weight: 800, size: 0.4, spacing: 0.08, caps: true, haloWidth: 0.13 }, water: { ...PLAIN, weight: 700, italic: true, size: 0.28 },
+  settlement: { ...PLAIN, weight: 800, size: 0.26, spacing: 0.015 }, site: { ...PLAIN, weight: 700, size: 0.24, spacing: 0.015 },
+  road: { ...PLAIN, weight: 500, italic: true, size: 0.21 }, track: { ...PLAIN, weight: 500, italic: true, size: 0.21 },
+  river: { ...PLAIN, weight: 500, italic: true, size: 0.21 }, ley: { ...PLAIN, weight: 700, size: 0.34, spacing: 0.08, fill: '#7a2f5e', halo: '' },
+};
+
 function draw(ctx) {
   const { R, uid, width: W, height: H } = ctx;
   const [ox, oy] = ctx.origin;
@@ -395,7 +406,8 @@ function draw(ctx) {
   const roads = [...lines(ctx, 'road', 0.2, 0.9), ...lines(ctx, 'track', 0.24, 1.1)];
   const flat = (list) => list.flatMap(({ points }) => resample(points, R * 0.12).slice(0, -8));
   const wet = flat(rivers); const trod = flat(roads);
-  const sites = ctx.places.filter((p) => ctx.inWindow.has(p.hex)).map((p) => ctx.centre(p.hex));
+  const sites = ctx.places.filter((p) => ctx.inWindow.has(p.hex)).map((p) => standsAt(ctx, p));
+  const pools = lakePath(ctx);
 
   /* the stamps, each way of drawing one made the first time it is wanted */
   const made = new Set();
@@ -422,7 +434,7 @@ function draw(ctx) {
     const [river, road, site] = [mine(wet), mine(trod), mine(sites)];
     const coast = c.look !== 'water' && beside(c.at).some(isWater);
     const free = (q, room) => !near(q, river, R * (0.17 + room)) && !near(q, road, R * (0.06 + room))
-      && !near(q, site, R * (0.32 + room)) && !(coast && inWater(q));
+      && !near(q, site, R * (0.32 + room)) && !(coast && inWater(q)) && !(pools && inLake(ctx, q, R * room));
     const taken = [];
     const scatter = (n, gap, reach) => {
       const found = [];
@@ -519,7 +531,8 @@ function draw(ctx) {
       const n = points.length;
       // it springs from nothing, unless it meets another there or lies in water
       const source = (h) => ends.get(h) < 2 && !isWater(h);
-      const [a, b] = [source(route.hexes[0]), source(route.hexes[route.hexes.length - 1])];
+      const on = (end) => route.off === end || route.off === 'both';     // it runs on past the paper there
+      const [a, b] = [!on('start') && source(route.hexes[0]), !on('end') && source(route.hexes[route.hexes.length - 1])];
       const from = (i) => Math.min(a ? 0.25 + (i / 26) : 1, b ? 0.25 + (n - 1 - i) / 26 : 1, 1);
       const cut = (w, bank) => { let i = 0; return brush(points, () => { const k = i++; return Math.max(R * 0.02, R * w * from(k) + (bank ? width(points[k], bank) * from(k) : 0)); }); };
       return { ink: cut(0.17, 0.11), gap: cut(0.17, 0), points, wide: points.filter((_, i) => from(i) === 1) };
@@ -544,15 +557,17 @@ function draw(ctx) {
     }
     add(hand(trail, 0.02));
   }
+  if (pools) add(`<path d="${pools}" fill="${WATER}" stroke="${INK}" stroke-width="${f(R * 0.055)}" stroke-linejoin="round" data-lake=""/>`);
   add(ground.map(([, s]) => s).join('') + standing.map(([, s]) => s).join(''));
 
+  add(network(ctx, 'ley', { amp: 0, wiggles: 1, layers: [{ stroke: '#7a2f5e', width: 0.045, opacity: 0.55, dash: [0.3, 0.08] }] }));
   // roads: two thin edges with bare ground between; tracks a line of dashes
   add(network(ctx, 'track', { amp: 0.24, wiggles: 1.1, layers: [{ stroke: PAPER, width: 0.13 }, { stroke: INK, width: 0.035, dash: [0.12, 0.09] }] }));
   add(network(ctx, 'road', { amp: 0.2, wiggles: 0.9, layers: [{ stroke: PAPER, width: 0.2 }, { stroke: INK, width: 0.15, dash: [0.9, 0.09, 0.5, 0.07] }, { stroke: PAPER, width: 0.1 }] }));
 
   add(grid(ctx));
   const CAPS = "'Alegreya Sans SC', 'Arial Narrow', Arial, Helvetica, sans-serif";
-  add(marks(ctx, { ink: INK, paper: PAPER, here: RED, hereHalo: PAPER, hereScale: 1.25, font: CAPS, halo: PAPER, dot: INK,
+  add(marks(ctx, { ink: INK, paper: PAPER, here: RED, hereHalo: PAPER, hereScale: 1.25, font: CAPS, halo: PAPER, dot: INK, fine: { dress: DRESS, faces: FACES },
     name: { weight: '700', size: 0.26, spacing: 0.015, haloWidth: 0.08 },
     label: { weight: '800', size: 0.4, spacing: 0.08, caps: true, haloWidth: 0.13 } }));
   // the grid is its own drawing here, so only the numbers come from the shared one:
@@ -603,4 +618,4 @@ function grid(ctx) {
   return `<g fill="none" stroke="${RED}" stroke-linecap="round" style="mix-blend-mode:multiply" data-grid=""><path d="${thick}" stroke-width="${f(R * 0.036)}"/><path d="${fine}" stroke-width="${f(R * 0.03)}"/></g>`;
 }
 
-export default { id: 'pen-and-ink', name: 'Ink and Parchment', draw };
+export default { id: 'pen-and-ink', name: 'Ink and Parchment', draw, dress: DRESS, ways: { river: [0.42, 1.5], track: [0.24, 1.1], road: [0.2, 0.9] } };

@@ -4,24 +4,30 @@
 // pointer events, undo and saving.
 //
 // A map being edited is a list of shapes, oldest first, each with an `id`:
-// `hex` {hex, look}, `route` {what, hexes}, `place` {hex, what, name},
-// `hex_label` {hex, text} and `here` {hex}. Each names hexes by their
-// printed numbers. `records` turns them into what drawHexMap takes.
+// `hex` {hex, look}, `route` {what, hexes, bends, off, name}, `place` {hex, what, name,
+// at, side, quiet}, `hex_label` {hex, text, at, what}, `lake` {hex, points, name, side},
+// `here` {hex} and `setup` {detail, edge} (how the whole map is drawn). Each names hexes by their
+// printed numbers, and a spot in one as {hex, at: [x, y]}, hundredths of a hex's size
+// from its centre. `records` turns them into what drawHexMap takes.
 
-import { hexesIn, hexLine, label, neighbours, onGrid, parseLabel } from './grid.js';
+import { centre, hexAt, hexesIn, hexLine, label, nearestHex, neighbours, onGrid, parseLabel } from './grid.js';
 
 /** drawHexMap's records for the shapes (and a route being
  *  laid, `laying`: its hexes so far). */
 export function records(grid, shapes, laying = null) {
-  const out = { grid, hexes: [], routes: [], places: [], labels: [], here: null };
+  const out = { grid, hexes: [], routes: [], places: [], labels: [], lakes: [], here: null };
+  // what a mark leaves unsaid stays unsaid
+  const said = (s, ...keys) => Object.fromEntries(keys.filter((k) => s[k] != null && s[k] !== '').map((k) => [k, s[k]]));
   for (const s of shapes) {
     if (s.kind === 'hex') out.hexes.push({ hex: s.hex, look: s.look });
-    else if (s.kind === 'route') out.routes.push({ id: s.id, kind: s.what, hexes: s.hexes });
-    else if (s.kind === 'place') out.places.push({ id: s.id, hex: s.hex, kind: s.what, name: s.name ?? '' });
-    else if (s.kind === 'hex_label') out.labels.push({ id: s.id, hex: s.hex, text: s.text });
+    else if (s.kind === 'route') out.routes.push({ id: s.id, kind: s.what, hexes: s.hexes, ...said(s, 'bends', 'off', 'name') });
+    else if (s.kind === 'place') out.places.push({ id: s.id, hex: s.hex, kind: s.what, name: s.name ?? '', ...said(s, 'at', 'side', 'quiet') });
+    else if (s.kind === 'hex_label') out.labels.push({ id: s.id, hex: s.hex, text: s.text, ...said(s, 'at', 'what') });
+    else if (s.kind === 'lake') out.lakes.push({ id: s.id, hex: s.hex, points: s.points, ...said(s, 'name', 'side') });
+    else if (s.kind === 'setup') Object.assign(out, said(s, 'detail', 'edge'));
     else if (s.kind === 'here') out.here = s.hex;
   }
-  if (laying?.hexes?.length > 1) out.routes.push({ id: 'laying', kind: laying.what, hexes: laying.hexes });
+  if (laying?.hexes?.length > 1) out.routes.push({ id: 'laying', kind: laying.what, hexes: laying.hexes, ...said(laying, 'bends', 'off') });
   return out;
 }
 
@@ -196,33 +202,187 @@ export function brushStroke(grid, stroke, hex, reach = 0) {
   return { at: hex, hexes: [...hexes] };
 }
 
+/* ---- drawn by a free hand ------------------------------------------------ */
+
+const MOST_BENDS = 4;
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// a spot on the plane where a hex's centre to corner is 1, and back
+const onPlane = (grid, { hex, at }) => { const [x, y] = centre(grid, parseLabel(hex, grid.scheme ?? 'ccrr')); return [x + (at?.[0] ?? 0) / 100, y + (at?.[1] ?? 0) / 100]; };
+const inHex = (grid, hex, [x, y]) => { const [cx, cy] = centre(grid, hex); return [Math.round((x - cx) * 100), Math.round((y - cy) * 100)]; };
+const offLine = (p, a, b) => {
+  const ux = b[0] - a[0]; const uy = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy || 1)));
+  return apart(p, [a[0] + ux * t, a[1] + uy * t]);
+};
+// the corners a hand's line can't do without (Douglas-Peucker), as indexes
+function corners(points, by) {
+  const keep = new Set([0, points.length - 1]); const todo = [[0, points.length - 1]];
+  while (todo.length) {
+    const [a, b] = todo.pop(); let far = by; let at = -1;
+    for (let i = a + 1; i < b; i += 1) { const d = offLine(points[i], points[a], points[b]); if (d > far) { far = d; at = i; } }
+    if (at > 0) { keep.add(at); todo.push([a, at], [at, b]); }
+  }
+  return [...keep].sort((a, b) => a - b);
+}
+
+/** The spot {hex, at} moved by [x, y] hundredths, in the hex it then stands in.
+ *  Null when that is off the map. */
+export function moved(grid, spot, [dx, dy]) {
+  const [x, y] = onPlane(grid, spot); const q = [x + dx / 100, y + dy / 100];
+  const hex = hexAt(grid, ...q);
+  return onGrid(grid, hex) ? { hex: label(hex, grid.scheme ?? 'ccrr'), at: inHex(grid, hex, q) } : null;
+}
+
+/** How far apart two spots are, in hexes' sizes. */
+export const between = (grid, a, b) => apart(onPlane(grid, a), onPlane(grid, b));
+
+/**
+ * The route a free hand drew: `spots` ({hex, at}, in the order drawn, some
+ * maybe off the map) as {hexes, bends, off}, or null when it never touches the
+ * map. A stretch past the map's edge belongs to the hexes beside it. Each end joins the nearest spot within `reach` of it in
+ * `joins` ([[spot, …], …], the first list with one near wins). A hex whose
+ * corner it only clips (under `clip` of a hex's size) is left out, so the
+ * party doesn't travel through it. Ends drawn off the map carry on past it.
+ */
+export function freeRoute(grid, spots, { joins = [], reach = 0.2, clip = 0.25, tolerance = 0.04, most = 60 } = {}) {
+  const on = (q) => onGrid(grid, hexAt(grid, ...q));
+  let drawn = spots.map((s) => onPlane(grid, s));
+  const start = drawn.findIndex(on);
+  if (start < 0) return null;
+  const end = drawn.findLastIndex(on);
+  const off = [start > 0 && 'start', end < drawn.length - 1 && 'end'].filter(Boolean);
+  // the tail past the edge is kept as far as the offsets of the hex it leaves by reach
+  const by = (to) => { const [x, y] = centre(grid, hexAt(grid, ...drawn[to])); return (q) => Math.abs(q[0] - x) < 1.9 && Math.abs(q[1] - y) < 1.9; };
+  const [nearStart, nearEnd] = [by(start), by(end)];
+  const first = drawn.findLastIndex((q, i) => i < start && !nearStart(q)) + 1;
+  const past = drawn.findIndex((q, i) => i > end && !nearEnd(q));
+  drawn = drawn.slice(first, past < 0 ? undefined : past);
+  const join = (q) => {
+    for (const list of joins) {
+      const near = list.map((s) => onPlane(grid, s)).map((p) => [apart(p, q), p]).sort((a, b) => a[0] - b[0])[0];
+      if (near && near[0] <= reach) return near[1];
+    }
+    return q;
+  };
+  if (!off.includes('start')) drawn.unshift(join(drawn[0]));
+  if (!off.includes('end')) drawn.push(join(drawn.at(-1)));
+  drawn = drawn.filter((q, i) => !i || apart(q, drawn[i - 1]) > 1e-4);
+  if (drawn.length < 2) return null;
+  const line = corners(drawn, tolerance).map((i) => drawn[i]);
+  // walked in small steps, to see which hexes it goes through and how far in each
+  let runs = [];
+  const step = 0.02;
+  line.forEach((a, i) => {
+    const b = line[i + 1]; if (!b) return;
+    const n = Math.max(1, Math.ceil(apart(a, b) / step));
+    for (let j = i ? 1 : 0; j <= n; j += 1) {
+      const q = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]; const hex = nearestHex(grid, ...q); const corner = j === 0 || j === n;
+      if (String(runs.at(-1)?.hex) !== String(hex)) runs.push({ hex, walk: [], length: 0 });
+      const run = runs.at(-1); run.on ||= on(q); run.walk.push({ q, corner }); run.length += apart(a, b) / n;
+    }
+  });
+  // those tails belong to the hex the line comes in or goes out by
+  const tail = (gone, run, before) => {
+    for (const g of gone) run.length += g.length;
+    const walk = gone.flatMap((g) => g.walk);
+    run.walk = before ? [...walk, ...run.walk] : [...run.walk, ...walk];
+  };
+  const [into, out] = [runs.findIndex((r) => r.on), runs.findLastIndex((r) => r.on)];
+  tail(runs.slice(out + 1), runs[out], false); tail(runs.slice(0, into), runs[into], true);
+  runs = runs.slice(into, out + 1);
+  const beside = (a, b) => neighbours(grid, a).some(([, h]) => String(h) === String(b));
+  // the shortest clipped hex goes first, as long as those either side of it touch
+  for (;;) {
+    const at = runs.map((r, i) => [r.length, i]).filter(([l, i]) => l < clip && i > 0 && i < runs.length - 1
+      && (beside(runs[i - 1].hex, runs[i + 1].hex) || String(runs[i - 1].hex) === String(runs[i + 1].hex))).sort((a, b) => a[0] - b[0])[0]?.[1];
+    if (at === undefined) break;
+    const [before, gone, after] = runs.slice(at - 1, at + 2); const half = Math.ceil(gone.walk.length / 2);
+    before.walk.push(...gone.walk.slice(0, half)); before.length += gone.length / 2;
+    after.walk.unshift(...gone.walk.slice(half)); after.length += gone.length / 2;
+    runs.splice(at, 1);
+    if (String(before.hex) === String(after.hex)) { before.walk.push(...after.walk); before.length += after.length; runs.splice(runs.indexOf(after), 1); }
+  }
+  // a line along a corner, or round the map's edge, can step over the hex between
+  runs = runs.flatMap((r, i) => {
+    if (!i || beside(runs[i - 1].hex, r.hex)) return [r];
+    const a = runs[i - 1].walk.at(-1).q; const b = r.walk[0].q;
+    const between = hexLine(grid, runs[i - 1].hex, r.hex).slice(0, -1).filter((h) => onGrid(grid, h));
+    return [...between.map((hex, j) => { const t = (j + 1) / (between.length + 1); return { hex, walk: [{ q: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }] }; }), r];
+  });
+  runs = runs.slice(0, most);
+  const bends = runs.map(({ hex, walk }, i) => {
+    let kept = walk.filter((w) => w.corner).map((w) => w.q);
+    const ends = [i === 0 && walk[0].q, i === runs.length - 1 && walk.at(-1).q];
+    if (ends[0] && kept[0] !== ends[0]) kept.unshift(ends[0]);
+    if (ends[1] && kept.at(-1) !== ends[1]) kept.push(ends[1]);
+    if (!kept.length) kept = [walk[Math.floor(walk.length / 2)].q];
+    while (kept.length > (runs.length > 1 ? MOST_BENDS : MOST_BENDS * 2)) {
+      const least = kept.map((q, j) => [j && kept[j + 1] ? offLine(q, kept[j - 1], kept[j + 1]) : Infinity, j]).sort((a, b) => a[0] - b[0])[0][1];
+      kept.splice(least, 1);
+    }
+    return kept.map((q) => inHex(grid, hex, q));
+  });
+  return { hexes: runs.map(({ hex }) => label(hex, grid.scheme ?? 'ccrr')), bends, ...(off.length ? { off: off.length === 2 ? 'both' : off[0] } : {}) };
+}
+
+/** The lake a free hand drew round `spots`: {hex, points}, or {refused: why not}. */
+export function freeLake(grid, spots, { tolerance = 0.03, most = 48 } = {}) {
+  let round = spots.map((s) => onPlane(grid, s)).filter((q, i, all) => !i || apart(q, all[i - 1]) > 1e-4);
+  const size = (pts) => pts.reduce((s, [x, y], i) => { const [a, b] = pts[(i + 1) % pts.length]; return s + x * b - a * y; }, 0) / 2;
+  if (round.length < 3 || Math.abs(size(round)) < 0.03) return { refused: 'Draw right round the lake, a little bigger.' };
+  for (let by = tolerance, whole = round; ; by *= 1.3) {
+    round = corners([...whole, whole[0]], by).slice(0, -1).map((i) => whole[i]);
+    if (round.length <= most) break;
+  }
+  if (round.length < 3) return { refused: 'Draw right round the lake, a little bigger.' };
+  const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const n = round.length;
+  for (let i = 0; i < n; i += 1) for (let j = i + 2; j < n; j += 1) {
+    if (i === 0 && j === n - 1) continue;
+    const [a, b, c, d] = [round[i], round[i + 1], round[j], round[(j + 1) % n]];
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return { refused: 'Draw round the shore without crossing it.' };
+  }
+  const area = size(round); let [x, y] = [0, 0];
+  round.forEach(([px, py], i) => { const [qx, qy] = round[(i + 1) % n]; const k = (px * qy - qx * py) / (6 * area); x += (px + qx) * k; y += (py + qy) * k; });
+  let hex = hexAt(grid, x, y);
+  if (!onGrid(grid, hex)) hex = round.map((q) => hexAt(grid, ...q)).find((h) => onGrid(grid, h));
+  return hex ? { hex: label(hex, grid.scheme ?? 'ccrr'), points: round.map((q) => inHex(grid, hex, q)) } : { refused: 'That is off the map.' };
+}
+
+/** A round lake in the middle of `hex`, for a hand without a pointer. */
+export const roundLake = (hex, across = 45, down = across) => ({ hex, points: Array.from({ length: 12 }, (_, i) => [Math.round(Math.cos((i * Math.PI) / 6) * across), Math.round(Math.sin((i * Math.PI) / 6) * down)]) });
+
+/** The place whose icon is within `reach` hundredths of a spot, the nearest, or null. */
+export function placeAt(grid, shapes, spot, reach = 30) {
+  return shapes.filter((s) => s.kind === 'place' && parseLabel(s.hex, grid.scheme ?? 'ccrr')).map((s) => [between(grid, s, spot) * 100, s]).filter(([d]) => d <= reach).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
+}
+
 /** What a tap with the eraser on `hex` takes off: the topmost thing there,
  *  We are here? first, then a label, a place, the newest route through it,
  *  then the hex's own mark. Answers its id, or ''. */
 export function eraseAt(shapes, hex) {
   const on = shapes.filter((s) => hexesOf(s).includes(hex));
-  for (const kind of ['here', 'hex_label', 'place', 'route', 'hex']) {
+  for (const kind of ['here', 'hex_label', 'place', 'route', 'lake', 'hex']) {
     const found = on.filter((s) => s.kind === kind).at(-1);
     if (found) return found.id;
   }
   return '';
 }
 
-/** What a hex holds one of: a new one takes the old one's place. The sheet
- *  holds one We are here?, and a hex any number of routes. */
+/** What a hex holds one of: a new one takes the old one's place (unless it is
+ *  given its own spot: see `placeAt`). The sheet holds one We are here? and one setup, and a hex any number of routes. */
 const ONE_A_HEX = new Set(['hex', 'place', 'hex_label']);
 
 /** The shape already on the sheet that a new one of `kind` on `hex` takes
  *  the place of, or null: the topmost, if several are there. */
 export function replaced(shapes, kind, hex) {
-  if (kind === 'here') return shapes.find((s) => s.kind === 'here') ?? null;
+  if (kind === 'here' || kind === 'setup') return shapes.findLast((s) => s.kind === kind) ?? null;
   if (ONE_A_HEX.has(kind)) return shapes.findLast((s) => s.kind === kind && s.hex === hex) ?? null;
   return null;
 }
 
 /** Whether marking `shape` would change nothing: `old` says the same. */
 export function sameMark(old, shape) {
-  return ['kind', 'hex', 'look', 'what', 'name', 'text'].every((k) => (old?.[k] ?? '') === (shape[k] ?? ''));
+  return ['kind', 'hex', 'look', 'what', 'name', 'text', 'at', 'side', 'quiet', 'detail', 'edge'].every((k) => String(old?.[k] || '') === String(shape[k] || ''));
 }
 
 /** Plain words for each look, route and place, for a toolbar. */
@@ -233,5 +393,9 @@ export const LOOK_NAMES = {
   craggy_forest: 'Rocky woods', hilly_forest: 'Wooded hills', jungle: 'Jungle', hills: 'Hills', broken: 'Broken lands',
   mountains: 'Mountains', volcano: 'Volcano', desert: 'Desert', ice: 'Ice', swamp: 'Swamp', bog: 'Bog', water: 'Water', city: 'City',
 };
-export const ROUTE_NAMES = { river: 'River', road: 'Road', track: 'Track' };
-export const PLACE_NAMES = { town: 'Town', village: 'Village', ruin: 'Ruin', lair: 'Lair', stronghold: 'Stronghold', mark: 'Mark' };
+export const ROUTE_NAMES = { river: 'River', road: 'Road', track: 'Track', ley: 'Ley line' };
+export const PLACE_NAMES = { city: 'City', town: 'Town', village: 'Village', hamlet: 'Hamlet', inn: 'Inn', stronghold: 'Stronghold', ruin: 'Ruin',
+  lair: 'Lair', standing_stone: 'Standing stone', stone_circle: 'Stone circle', bridge: 'Bridge', waterfall: 'Waterfall', mark: 'Mark' };
+/** The same, in the groups a picker shows them in. */
+export const PLACE_GROUPS = [['Settlements', ['city', 'town', 'village', 'hamlet', 'inn']],
+  ['Sites', ['stronghold', 'ruin', 'lair', 'standing_stone', 'stone_circle']], ['On the way', ['bridge', 'waterfall']], ['Other', ['mark']]];

@@ -8,10 +8,20 @@ export type Look =
   | 'clear' | 'grass' | 'fields' | 'forest' | 'dense_forest' | 'open_forest' | 'pine_forest' | 'thorny_forest'
   | 'fungal_forest' | 'boggy_forest' | 'craggy_forest' | 'hilly_forest' | 'jungle' | 'hills' | 'broken'
   | 'mountains' | 'volcano' | 'desert' | 'ice' | 'swamp' | 'bog' | 'water' | 'city';
-export type RouteKind = 'river' | 'road' | 'track';
-export type PlaceKind = 'town' | 'village' | 'ruin' | 'lair' | 'stronghold' | 'mark';
+export type RouteKind = 'river' | 'road' | 'track' | 'ley';
+export type PlaceKind =
+  | 'city' | 'town' | 'village' | 'hamlet' | 'inn' | 'stronghold' | 'ruin' | 'lair' | 'standing_stone' | 'stone_circle'
+  | 'bridge' | 'waterfall' | 'mark';
 export type StyleId = 'classic-atlas' | 'fairytale-forest' | 'pen-and-ink' | 'modern-setting';
 export type FontKind = 'place' | 'label' | 'number';
+
+/** A spot in a hex: how far across and down from its centre, in hundredths
+ *  of the hex's size (centre to corner), up to 200 each way. */
+export type Offset = [across: number, down: number];
+/** A spot on the map. */
+export interface Spot { hex: string; at?: Offset }
+/** Which side of its icon or shore a name stands. Left out, the map picks. */
+export type Side = 'left' | 'right' | 'above' | 'below';
 
 /** Hexes are named by their printed number throughout, such as '0805'. */
 export interface HexRecord { hex: string; look: Look }
@@ -21,9 +31,33 @@ export interface RouteRecord {
   kind: RouteKind;
   /** Two hexes or more, each next to the one before. */
   hexes: string[];
+  /** The spots the line runs through in each hex, in the order of `hexes`; through its centre where there are none.
+   *  A line with bends may lie in one hex. */
+  bends?: Offset[][] | null;
+  /** The ends that run on off the paper. */
+  off?: 'start' | 'end' | 'both';
+  /** Printed along the line, with `detail: 'fine'`. */
+  name?: string;
 }
-export interface PlaceRecord { id?: string; hex: string; kind: PlaceKind; name?: string }
-export interface LabelRecord { id?: string; hex: string; text: string }
+export interface PlaceRecord {
+  id?: string; hex: string; kind: PlaceKind; name?: string;
+  /** Where in the hex it stands. With `detail: 'fine'` a hex may have several places. */
+  at?: Offset;
+  side?: Side;
+  /** Keep the name off the map. */
+  quiet?: boolean;
+}
+export interface LabelRecord {
+  id?: string; hex: string; text: string; at?: Offset;
+  /** Lettered as the name of a water. */
+  what?: 'water';
+}
+export interface LakeRecord {
+  id?: string; hex: string;
+  /** The shore, as 3 spots or more from the centre of `hex`. */
+  points: Offset[];
+  name?: string; side?: Side;
+}
 
 export interface HexMap {
   grid: Grid;
@@ -32,8 +66,14 @@ export interface HexMap {
   routes?: RouteRecord[];
   places?: PlaceRecord[];
   labels?: LabelRecord[];
+  /** Waters drawn by their own shore, over the hexes' ground. */
+  lakes?: LakeRecord[];
   /** The hex marked "we are here?". */
   here?: string | null;
+  /** 'fine': small icons at their own spots, names that keep out of each other's way, and names along routes. */
+  detail?: 'fine';
+  /** 'bare': plain paper past the map's edge, where terrain is otherwise drawn on. */
+  edge?: 'bare';
 }
 
 /** A tiling picture, laid over the style's flat colour. */
@@ -82,6 +122,14 @@ export interface DrawnMap {
   centre(hex: string | Hex): Point;
   /** The number of the drawn hex at a point in the drawing, or null. */
   hexAt(x: number, y: number): string | null;
+  /** The spot at a point in the drawing. Past the map's edge it belongs to the nearest hex. */
+  spotAt(x: number, y: number): Required<Spot>;
+  /** Where a spot is in the drawing. */
+  point(spot: Spot): Point;
+  /** What is drawn within `reach` of a point, `d` from it: places first, then labels, routes and lakes. */
+  thingsAt(x: number, y: number, reach: number): { kind: 'place' | 'label' | 'route' | 'lake'; id?: string; d: number }[];
+  /** The ids of the routes too short to print their name along (`detail: 'fine'`). */
+  unprinted: string[];
 }
 
 export const LOOKS: Look[];
@@ -94,6 +142,9 @@ export const STYLES: Record<StyleId, { readonly id: StyleId; readonly name: stri
 
 /** Draw a map as SVG. */
 export function drawHexMap(map: HexMap, options?: DrawOptions): DrawnMap;
+
+/** A place's icon on its own, as an SVG element, for a key or a picker. */
+export function placeIcon(kind: PlaceKind, options?: { style?: StyleId; size?: number }): string;
 
 /** The line through `centres`: smooth through each, meandering by up to
  *  `amp` between them. */

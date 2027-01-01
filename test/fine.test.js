@@ -1,0 +1,106 @@
+// Maps drawn with fine detail: things at their own spots, bent routes, lakes,
+// names, and the helpers that turn a free hand into them.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { test } from 'node:test';
+import { harbour } from '../examples/harbour.mjs';
+import { island } from '../examples/island.mjs';
+import { between, freeLake, freeRoute, moved, placeAt, records, roundLake } from '../src/editing.js';
+import { drawHexMap, PLACES, placeIcon, STYLES } from '../src/index.js';
+
+const styles = Object.keys(STYLES);
+const grid = { orientation: 'flat', shifted: 'even', cols: 7, rows: 5 };
+
+test('a map without fine detail says nothing of it in any style', () => {
+  for (const style of styles) {
+    const plain = drawHexMap(island, { style, seed: 'island' }).svg;
+    const same = drawHexMap({ ...island, lakes: [], routes: island.routes.map((r) => ({ ...r, bends: null })) }, { style, seed: 'island' }).svg;
+    assert.equal(createHash('sha1').update(plain).digest('hex'), createHash('sha1').update(same).digest('hex'), style);
+    assert.ok(!/data-route-name/.test(plain), style);
+  }
+});
+
+test('every style draws the harbour: names, route names and every kind of place', () => {
+  for (const style of styles) {
+    const art = drawHexMap(harbour, { style, seed: 'harbour' });
+    assert.ok(!/NaN|undefined/.test(art.svg), style);
+    for (const name of ['Saltmouth', 'Old Tom', 'Black', 'Salt Bay', 'The Withy', 'ANVIL']) assert.ok(art.svg.includes(name), `${style}: ${name}`);
+  }
+  for (const kind of PLACES) for (const style of styles) assert.match(placeIcon(kind, { style }), /^<svg[^]*<\/svg>$/, `${style} ${kind}`);
+});
+
+test('a quiet place keeps its name off the map, and names are escaped', () => {
+  const map = { ...harbour, places: [{ id: 'a', hex: '0303', kind: 'inn', name: 'Secret', quiet: true }, { id: 'b', hex: '0403', kind: 'inn', name: '<b>&' }] };
+  const { svg } = drawHexMap(map, { style: 'fairytale-forest' });
+  assert.ok(!svg.includes('Secret'));
+  assert.ok(svg.includes('&lt;b&gt;&amp;') && !svg.includes('<b>'));
+});
+
+test('a spot goes to the drawing and back, and things are picked up where they stand', () => {
+  const art = drawHexMap(harbour, { size: 50 });
+  const [x, y] = art.point({ hex: '0303', at: [-10, 20] });
+  assert.deepEqual(art.spotAt(x, y), { hex: '0303', at: [-10, 20] });
+  const port = art.point({ hex: '0202', at: [40, 10] });
+  assert.equal(art.thingsAt(...port, 12)[0].id, 'port');
+  const mere = art.point({ hex: '0603', at: [0, 0] });
+  assert.ok(art.thingsAt(...mere, 12).some((t) => t.id === 'mere'));
+});
+
+test('a route too short for its name says so', () => {
+  const map = { ...harbour, routes: [{ id: 'short', kind: 'track', name: 'A very long name for a short way', hexes: ['0303', '0304'], bends: [[[0, 60]], [[0, -60]]] }] };
+  assert.deepEqual(drawHexMap(map).unprinted, ['short']);
+});
+
+test('a free hand becomes a route: its hexes, its bends and the ends it joins', () => {
+  const spots = [{ hex: '0202', at: [5, 5] }, { hex: '0202', at: [60, 40] }, { hex: '0303', at: [0, 0] }, { hex: '0403', at: [-10, 30] }];
+  const route = freeRoute(grid, spots, { joins: [[{ hex: '0202', at: [0, 0] }]] });
+  assert.deepEqual(route.hexes, ['0202', '0303', '0403']);
+  assert.deepEqual(route.bends[0][0], [0, 0]);
+  assert.equal(route.bends.length, 3);
+  assert.equal(route.off, undefined);
+});
+
+test('a line over a corner leaves that hex out', () => {
+  const art = drawHexMap({ grid });
+  const at = (x, y) => art.spotAt(...[x, y].map((v, i) => v + art.centre('0303')[i]));
+  const route = freeRoute(grid, [at(0, 0), at(23, 35), at(0, 69)], { clip: 0.25 });
+  assert.deepEqual([route.hexes[0], route.hexes.at(-1)], ['0303', '0304']);
+  assert.ok(route.hexes.length === 2, String(route.hexes));
+});
+
+test('a line drawn off the map runs on past it, without doubling back', () => {
+  const route = freeRoute(grid, [{ hex: '0101', at: [0, -160] }, { hex: '0101', at: [0, -40] }, { hex: '0102', at: [0, 0] }]);
+  assert.equal(route.off, 'start');
+  assert.deepEqual(route.hexes, ['0101', '0102']);
+  const downs = route.bends.flat().map((b) => b[1]);
+  assert.ok(downs[0] < downs[1]);
+  assert.equal(freeRoute(grid, [{ hex: '0101', at: [0, -180] }, { hex: '0101', at: [50, -170] }]), null);
+});
+
+test('a free hand becomes a lake, and a crossed or tiny one is refused', () => {
+  const round = roundLake('0303', 60, 40);
+  const spots = round.points.map((at) => ({ hex: '0303', at }));
+  const lake = freeLake(grid, spots);
+  assert.equal(lake.hex, '0303');
+  assert.ok(lake.points.length >= 3 && lake.points.length <= 48);
+  assert.ok(freeLake(grid, [[0, 0], [80, 80], [80, 0], [0, 80]].map((at) => ({ hex: '0303', at }))).refused);
+  assert.ok(freeLake(grid, spots.slice(0, 2)).refused);
+});
+
+test('a spot moved over a hex\'s edge belongs to the next hex', () => {
+  const there = moved(grid, { hex: '0303', at: [0, 80] }, [0, 20]);
+  assert.equal(there.hex, '0304');
+  assert.ok(Math.abs(between(grid, { hex: '0303', at: [0, 80] }, there) - 0.2) < 0.02);
+  assert.equal(moved(grid, { hex: '0101', at: [0, -80] }, [0, -40]), null);
+  const shapes = [{ id: 'a', kind: 'place', hex: '0303', what: 'inn' }, { id: 'b', kind: 'place', hex: '0303', at: [50, 0], what: 'ruin' }];
+  assert.equal(placeAt(grid, shapes, { hex: '0303', at: [40, 0] }).id, 'b');
+  assert.equal(placeAt(grid, shapes, { hex: '0305', at: [0, 0] }), null);
+});
+
+test('shapes carry it all to the drawing, the setup with them', () => {
+  const out = records(grid, [{ id: 's', kind: 'setup', detail: 'fine', edge: 'bare' }, { id: 'l', kind: 'lake', ...roundLake('0303'), name: 'Mere' },
+    { id: 'r', kind: 'route', what: 'ley', hexes: ['0303', '0304'], name: 'X' }]);
+  assert.equal(out.detail, 'fine');
+  assert.equal(out.lakes[0].name, 'Mere');
+  assert.equal(out.routes[0].name, 'X');
+});
