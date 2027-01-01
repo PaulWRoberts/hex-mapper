@@ -215,6 +215,8 @@ function along(ctx, points, words, face, boxes, centred) {
   for (let s = 0; s + many < calm.length; s += 3) {
     const run = calm.slice(s, s + many + 1);
     if (run.some(([x, y]) => x < ctx.pad * 0.5 || y < ctx.pad * 0.5 || x > ctx.width - ctx.pad * 0.5 || y > ctx.height - ctx.pad * 0.5)) continue;
+    // a river's name keeps to the river, where it runs on under a lake
+    if (!centred && run.filter((q) => inLake(ctx, q)).length > many / 4) continue;
     let bend = 0;
     for (let i = s; i + 6 < s + many; i += 1) bend = Math.max(bend, Math.abs(Math.atan2(Math.sin(heading(i + 4) - heading(i)), Math.cos(heading(i + 4) - heading(i)))));
     if (bend > 0.61) continue;

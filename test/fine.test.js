@@ -16,7 +16,7 @@ test('a map without fine detail says nothing of it in any style', () => {
     const plain = drawHexMap(island, { style, seed: 'island' }).svg;
     const same = drawHexMap({ ...island, lakes: [], routes: island.routes.map((r) => ({ ...r, bends: null })) }, { style, seed: 'island' }).svg;
     assert.equal(createHash('sha1').update(plain).digest('hex'), createHash('sha1').update(same).digest('hex'), style);
-    assert.ok(!/data-route-name/.test(plain), style);
+    assert.ok(!/data-way-name/.test(plain), style);
   }
 });
 
@@ -44,6 +44,13 @@ test('a spot goes to the drawing and back, and things are picked up where they s
   assert.equal(art.thingsAt(...port, 12)[0].id, 'port');
   const mere = art.point({ hex: '0603', at: [0, 0] });
   assert.ok(art.thingsAt(...mere, 12).some((t) => t.id === 'mere'));
+});
+
+test('a river running on under a lake keeps its name to its own banks', () => {
+  const lakes = [{ id: 'l', hex: '0303', points: roundLake('0303', 90, 90).points }];
+  const river = (hexes) => drawHexMap({ grid, detail: 'fine', lakes, routes: [{ id: 'r', kind: 'river', name: 'Ash', hexes, bends: hexes.map(() => [[0, 0]]) }] }, { size: 60 });
+  assert.deepEqual(river(['0303', '0304', '0305']).unprinted, []);
+  assert.deepEqual(drawHexMap({ grid, detail: 'fine', lakes, routes: [{ id: 'r', kind: 'river', name: 'Ash', hexes: ['0303'], bends: [[[-60, 0], [60, 0]]] }] }, { size: 60 }).unprinted, ['r']);
 });
 
 test('a route too short for its name says so', () => {
